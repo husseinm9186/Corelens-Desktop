@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2.22.13 — 2026-11-29
+
+The first steps towards a Mac App Store edition, and the publisher's name.
+
+**Changed**
+- **Corelens is published by Ritaj LLC.** The licence, About, the
+  installer's publisher and copyright, and the README name the company. The
+  terms themselves are unchanged: free to use, free to pass on unchanged,
+  everything else reserved.
+- **On a Mac, a ping is sent by the application itself** instead of by
+  starting the system's `ping`, over the unprivileged ICMP socket macOS
+  allows any user. A reply, a router's "time to live exceeded" and an
+  "unreachable" are read as before. Where macOS refuses the socket, the
+  system's `ping` is used as before. Linux and Windows are unchanged. This
+  has been tested on Linux and in the Mac build's tests, not by hand on a
+  Mac.
+- **The Mac app says why it uses the local network** when macOS asks for
+  permission.
+
+**Shipped build**
+- Every build of the page is checked before it goes into an installer: no
+  source maps, no test hooks, no paths of the machine it was built on. The
+  program is built without debug information and stripped.
+
 ## 2.22.12 — 2026-11-29
 
 An exported diagram now shows what the screen shows, and what is written

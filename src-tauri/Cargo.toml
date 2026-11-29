@@ -1,6 +1,6 @@
 [package]
 name = "corelens"
-version = "2.22.12"
+version = "2.22.13"
 description = "Corelens — local-first network diagram designer with live connectivity validation"
 authors = ["Ritaj LLC"]
 edition = "2021"

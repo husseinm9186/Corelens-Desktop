@@ -101,6 +101,11 @@ describe('the sandboxed test build', () => {
 describe("the store build's own configuration", () => {
   const overlay = JSON.parse(read('src-tauri/tauri.store.conf.json'));
 
+  it("goes out under the identifier registered for the store, apart from the direct download's", () => {
+    expect(overlay.identifier).toBe('com.ritajit.corelens');
+    expect(JSON.parse(read('src-tauri/tauri.conf.json')).identifier).toBe('com.corelens.desktop');
+  });
+
   it('signs with the sandbox entitlements and carries the privacy manifest', () => {
     expect(overlay.bundle.macOS.entitlements).toBe('macos/sandbox.entitlements');
     expect(overlay.bundle.macOS.files).toEqual({ 'Resources/PrivacyInfo.xcprivacy': 'macos/PrivacyInfo.xcprivacy' });

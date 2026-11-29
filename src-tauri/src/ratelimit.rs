@@ -36,6 +36,8 @@ pub enum Job {
     DeviceInfo,
     /// One device asked who is on its ports, for a drawn diagram.
     DeviceLinks,
+    /// A gateway's ARP table read over SNMP, for the address register.
+    GatewayArp,
 }
 
 impl Job {
@@ -62,6 +64,9 @@ impl Job {
             Job::DeviceInfo => (120, "Reading a device's details"),
             // One a drawn device, and a diagram holds hundreds.
             Job::DeviceLinks => (600, "Reading a device's neighbours"),
+            // A person reads a gateway's table a few times while filling a
+            // register in.
+            Job::GatewayArp => (30, "Reading a gateway's ARP table"),
         }
     }
 }
@@ -101,6 +106,26 @@ impl RateLimiter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every command that sends a saved login to a device is counted, so
+    /// that a loop in the page cannot walk an estate. One was not: it reads
+    /// a gateway's ARP table with a saved community as often as it is
+    /// called. Read from the source, so that the count cannot be dropped
+    /// without this saying so.
+    #[test]
+    fn the_command_that_reads_a_gateways_arp_table_is_counted() {
+        let source = include_str!("discovery.rs");
+        let command = "pub async fn read_gateway_arp(";
+        let from = source.find(command).unwrap_or_else(|| panic!("discovery.rs has `{command}`"));
+        let body = &source[from..];
+        let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
+        assert!(body.contains("limiter.allow("), "`{command}` starts without being counted");
+        let limiter = RateLimiter::default();
+        let t0 = Instant::now();
+        assert!(limiter.allow_at(Job::GatewayArp, t0).is_ok());
+        let burst = (0..1000).filter(|_| limiter.allow_at(Job::GatewayArp, t0).is_err()).count();
+        assert!(burst > 900, "a thousand starts in a moment are refused but for the first few");
+    }
 
     #[test]
     fn a_burst_is_refused_and_the_window_slides() {

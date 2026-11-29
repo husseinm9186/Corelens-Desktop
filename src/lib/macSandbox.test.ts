@@ -80,6 +80,16 @@ describe('the sandboxed test build', () => {
     expect(wf).toContain('--sandbox-check');
   });
 
+  it('tries network.server on a copy only, never in the entitlements it ships', () => {
+    const step = wf.split('The self-check, with network.server')[1]?.split('- name:')[0] ?? '';
+    expect(step).toContain('plutil -insert com.apple.security.network.server -bool YES "$RUNNER_TEMP/server.entitlements"');
+    expect(step).toContain('codesign --force --sign - --entitlements "$RUNNER_TEMP/server.entitlements" "$copy"');
+    expect(step).toContain('continue-on-error: true');
+    const signed = wf.split('- name: Sign it for the sandbox')[1]?.split('- name:')[0] ?? '';
+    expect(signed).toContain('--entitlements src-tauri/macos/sandbox.entitlements "$app"');
+    expect(signed).not.toContain('network.server');
+  });
+
   it('runs the ping and bookmark tests on a Mac, as the release build does', () => {
     const mac = read('.github/workflows/build.yml').split('bundle-macos:')[1]?.split(/\n {2}[a-z-]+:\n/)[0] ?? '';
     for (const run of ['cargo test -p corelens-probe --lib icmp', 'cargo test -p corelens-macos']) {

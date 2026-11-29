@@ -277,6 +277,12 @@ pub async fn ping_once(target: &Target, timeout_ms: u64) -> Result<PingParse, Pi
             return Ok(parsed);
         }
     }
+    ping_program(target, timeout_ms).await
+}
+
+/// One ping by the system's `ping` program, whatever this platform would
+/// otherwise use.
+pub async fn ping_program(target: &Target, timeout_ms: u64) -> Result<PingParse, PingFailure> {
     let program = ping_program_for(PingFlavour::here(), target);
     let mut cmd = Command::new(program);
     // In its own words, not the system language's: what came back is told

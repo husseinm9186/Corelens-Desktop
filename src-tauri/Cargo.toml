@@ -63,6 +63,9 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+# `--sandbox-check`: the test build's report of what works inside the Mac
+# App Store's sandbox (sandbox_check.rs). No installer is built with it.
+sandbox-check = []
 
 [dev-dependencies]
 tempfile = "3"

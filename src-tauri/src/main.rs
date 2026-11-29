@@ -25,6 +25,8 @@ mod meraki;
 mod updater;
 mod shared;
 mod db;
+#[cfg(feature = "sandbox-check")]
+mod sandbox_check;
 
 use std::sync::{Arc, Mutex};
 
@@ -199,6 +201,10 @@ fn after_the_last_process(conn: &rusqlite::Connection) {
 }
 
 fn main() {
+    #[cfg(feature = "sandbox-check")]
+    if let Some(beyond) = sandbox_check::requested(&std::env::args().collect::<Vec<_>>()) {
+        std::process::exit(sandbox_check::run(beyond));
+    }
     // Before the window exists, or it opens on an empty profile.
     db::adopt_webview_data();
     let db_path = db::data_dir().join(db::DB_FILE);

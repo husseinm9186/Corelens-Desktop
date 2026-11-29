@@ -26,6 +26,8 @@ import { useStore } from './state/store';
 import { autoUiScale, dockSideFor, dockWidthClass, fitColumns, stepUiScale } from './lib/dockPlacement';
 import { NavRail } from './components/NavRail';
 import { CanvasToolbar } from './components/CanvasToolbar';
+import { AskDialog } from './components/AskDialog';
+import { StatusLine } from './components/StatusLine';
 
 import { DESKTOP_APP_URL } from './components/EmptyState';
 import { hearSessions } from './components/sshFeed';
@@ -315,6 +317,8 @@ export default function App() {
         </DockHost>
         </div>
         </div>
+        <AskDialog />
+        <StatusLine />
       </div>
     </ReactFlowProvider>
   );

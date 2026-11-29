@@ -28,6 +28,7 @@ import { NavRail } from './components/NavRail';
 import { CanvasToolbar } from './components/CanvasToolbar';
 
 import { DESKTOP_APP_URL } from './components/EmptyState';
+import { hearSessions } from './components/sshFeed';
 import { t } from './i18n';
 import { installRowKeys } from './lib/rowKeys';
 
@@ -157,6 +158,9 @@ export default function App() {
     updateCheckTried = true;
     void useStore.getState().startupUpdateCheck().catch(() => undefined);
   }, []);
+
+  // What the open sessions say is heard whatever the window is showing.
+  useEffect(() => hearSessions(), []);
 
   // Engine events arrive on one channel for the life of the window.
   useEffect(() => {

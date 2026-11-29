@@ -1585,9 +1585,9 @@ export const ipc = {
     await invoke('record_event', { event: eventRow(event) });
   },
 
-  async appInfo(): Promise<{ version: string; dataDir: string; documentVersion: number }> {
+  async appInfo(): Promise<{ version: string; dataDir: string; documentVersion: number; edition?: 'direct' | 'store' }> {
     if (!isDesktop) {
-      return { version: 'dev (browser)', dataDir: 'browser localStorage', documentVersion: 1 };
+      return { version: 'dev (browser)', dataDir: 'browser localStorage', documentVersion: 1, edition: 'direct' };
     }
     return camel(await invoke('app_info'));
   },

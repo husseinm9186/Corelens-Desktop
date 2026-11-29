@@ -120,6 +120,11 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: cargo clippy -p corelens --all-targets --features sandbox-check -- -D warnings
 
+      # The Mac App Store's edition: no updater in it (edition.rs).
+      - name: Clippy, the App Store edition
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo clippy -p corelens --all-targets --no-default-features --features custom-protocol,store -- -D warnings
+
       # Known vulnerabilities. What ships — every Rust crate, and the
       # npm packages bundled into the app — fails the build. Development-only
       # npm packages (the test runner and dev server) are reported as a warning:

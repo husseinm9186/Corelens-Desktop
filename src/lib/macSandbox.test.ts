@@ -71,9 +71,11 @@ describe('the sandboxed test build', () => {
   });
 
   it('carries the self-check, under a name and identifier of its own', () => {
-    expect(wf).toContain('--features sandbox-check');
+    // The store's edition: no updater in it.
+    expect(wf).toContain('--features custom-protocol,store,sandbox-check -- --no-default-features');
     expect(wf).toContain('com.corelens.desktop.sandboxcheck');
     expect(wf).toContain('src-tauri/macos/sandbox.entitlements');
+    expect(wf).toContain('--config src-tauri/tauri.store.conf.json');
     expect(wf).toContain('sidecar/build/inherit.entitlements');
     expect(wf).toContain('--sandbox-check');
   });
@@ -84,7 +86,35 @@ describe('the sandboxed test build', () => {
     expect(mac).toContain('cargo test -p corelens-probe --lib icmp');
   });
 
-  it('keeps the self-check compiling on every push', () => {
-    expect(read('.github/workflows/build.yml')).toContain('cargo clippy -p corelens --all-targets --features sandbox-check');
+  it('keeps the self-check and the store edition compiling on every push', () => {
+    const build = read('.github/workflows/build.yml');
+    expect(build).toContain('cargo clippy -p corelens --all-targets --features sandbox-check');
+    expect(build).toContain('cargo clippy -p corelens --all-targets --no-default-features --features custom-protocol,store');
+  });
+});
+
+describe("the store build's own configuration", () => {
+  const overlay = JSON.parse(read('src-tauri/tauri.store.conf.json'));
+
+  it('signs with the sandbox entitlements and carries the privacy manifest', () => {
+    expect(overlay.bundle.macOS.entitlements).toBe('macos/sandbox.entitlements');
+    expect(overlay.bundle.macOS.files).toEqual({ 'Resources/PrivacyInfo.xcprivacy': 'macos/PrivacyInfo.xcprivacy' });
+  });
+
+  it('says it tracks no one and collects nothing', () => {
+    const manifest = read('src-tauri/macos/PrivacyInfo.xcprivacy');
+    expect(manifest).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
+    expect(manifest).toMatch(/<key>NSPrivacyTrackingDomains<\/key>\s*<array\/>/);
+    expect(manifest).toMatch(/<key>NSPrivacyCollectedDataTypes<\/key>\s*<array\/>/);
+  });
+
+  it('gives a reason for each API Apple asks a reason for, and only those it uses', () => {
+    const manifest = read('src-tauri/macos/PrivacyInfo.xcprivacy');
+    const categories = [...manifest.matchAll(/<string>(NSPrivacyAccessedAPICategory\w+)<\/string>/g)].map((m) => m[1] ?? '');
+    // File sizes and permissions are read with stat; time is measured with
+    // the system's uptime clock.
+    expect(categories.sort()).toEqual(['NSPrivacyAccessedAPICategoryFileTimestamp', 'NSPrivacyAccessedAPICategorySystemBootTime']);
+    // Inside the container, files the person picked, and elapsed time.
+    for (const reason of ['C617.1', '3B52.1', '35F9.1']) expect(manifest).toContain(`<string>${reason}</string>`);
   });
 });

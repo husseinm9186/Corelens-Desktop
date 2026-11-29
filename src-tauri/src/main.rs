@@ -25,6 +25,7 @@ mod meraki;
 mod updater;
 mod shared;
 mod db;
+mod edition;
 #[cfg(feature = "sandbox-check")]
 mod sandbox_check;
 
@@ -224,14 +225,17 @@ fn main() {
     let (engine, rx) = Engine::new(DEFAULT_MAX_CONCURRENCY);
     let engine_for_exit = Arc::clone(&engine);
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // First, so that a second start ends here: it brings the window
         // of the copy already running forward and goes no further. Two
         // copies on one database each saved whole projects over the other.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| bring_forward(app)))
-        .plugin(tauri_plugin_dialog::init())
-        // Asks GitHub for a newer release only when told to; see updater.rs.
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init());
+    // Asks GitHub for a newer release only when told to; see updater.rs.
+    // Not in the Mac App Store's build, which the store updates.
+    #[cfg(feature = "updater")]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .manage(updater::Pending::default())
         .manage(AppState {
             engine,

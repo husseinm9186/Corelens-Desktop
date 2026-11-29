@@ -54,11 +54,13 @@ jobs:
       - name: Lay the collector sidecar
         run: bash sidecar/build/macos.sh python
 
+      # The store's edition (no updater), with the self-check.
       - name: Build the app with the self-check
         run: |
-          npm run tauri build -- --target universal-apple-darwin --bundles app --features sandbox-check \
-            --config src-tauri/tauri.sidecar.conf.json \
-            --config '{"identifier":"com.corelens.desktop.sandboxcheck","productName":"Corelens Sandbox Check","bundle":{"macOS":{"signingIdentity":"-"}}}'
+          npm run tauri build -- --target universal-apple-darwin --bundles app \
+            --config src-tauri/tauri.sidecar.conf.json --config src-tauri/tauri.store.conf.json \
+            --config '{"identifier":"com.corelens.desktop.sandboxcheck","productName":"Corelens Sandbox Check","bundle":{"macOS":{"signingIdentity":"-"}}}' \
+            --features custom-protocol,store,sandbox-check -- --no-default-features
 
       # Inside out: the collector's programs first, then the app, whose
       # signature seals everything in it as it now is.

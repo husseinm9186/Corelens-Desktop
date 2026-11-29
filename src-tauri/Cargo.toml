@@ -57,12 +57,18 @@ zeroize = "1"
 # and every TLS client in the app panics at first use. The plugin's HTTP
 # client gets its TLS from the same reqwest the collectors use, named here so
 # that does not depend on feature unification happening to hold.
-tauri-plugin-updater = { version = "2.14", default-features = false, features = ["system-proxy", "zip"] }
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["system-proxy", "zip"], optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 
 [features]
-default = ["custom-protocol"]
+default = ["custom-protocol", "updater"]
 custom-protocol = ["tauri/custom-protocol"]
+# The check for a newer release on GitHub (updater.rs). Every build but the
+# Mac App Store's, which the store updates.
+updater = ["dep:tauri-plugin-updater"]
+# The Mac App Store's build (edition.rs): built with
+# --no-default-features --features custom-protocol,store.
+store = []
 # `--sandbox-check`: the test build's report of what works inside the Mac
 # App Store's sandbox (sandbox_check.rs). No installer is built with it.
 sandbox-check = []

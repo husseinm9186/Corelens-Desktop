@@ -2,6 +2,327 @@
 
 Newest first.
 
+## 2.22.11 — 2026-11-29
+
+The number goes from 2.22.7 to 2.22.11 so that this and Corelens Desktop AI
+carry the same number for the same work; there is no 2.22.8, 2.22.9 or
+2.22.10 of this product. Everything here was found by reading the
+application area by area for faults, each reproduced by a test before it
+was fixed. None of it has been checked on real devices, on Windows or on a
+Mac beyond the automated builds.
+
+**Fixed: safety**
+- **The enable secret is no longer typed at a device's command prompt.**
+  After a refusal that mentions a password (`% No password set`, `Invalid
+  password`) the secret was sent to the prompt as a command, where the
+  device echoes it and keeps it in its history. It now goes only to a line
+  that asks for a password, once.
+- **A refused password is not given again.** One stale login was offered
+  up to eight times in a single connection, enough to lock an account.
+- **"SSH through a neighbour" types only a user name and an address on
+  the device it passes through.** An address in a project that went on
+  after the address (`192.0.2.9; reboot`) ran there as a command, under
+  your login. The crawl's hop used the same line.
+- **The read-only check on show commands looks at the whole line.** A
+  second command after `;` or `&&`, a backtick, `$(`, `sh -c …`, and a
+  writer after a pipe in a shortened form (`| redir`, `| sav`, `| file`)
+  all passed. They are refused now.
+- **Over telnet, a banner that mentions a password no longer has the
+  password sent before the device asks for one.**
+
+**Changed: what you will notice**
+- **A list of show commands with `| s`, `| f`, `| r`, `| t`, `| a` or
+  `| w` is refused**, with the line and the reason. Each is short for a
+  command that writes a file on some device (`| s` is `save` on Junos).
+  Write the filter out: `| sec` or `| section`.
+- **A device can be listed as both saved and failed.** One whose
+  configuration could not be read used to be reported *Saved* whenever its
+  tables or show output had been filed. It is now a failure as well, and a
+  collection set to stop on a failure pauses on it.
+- **After a command times out, the next ones wait for the old answer to
+  end** (up to 20 seconds each) and are refused if it has not. They used
+  to be given the late answer of the command before, so output was filed
+  under the wrong command.
+- **Two devices with the same hostname** are listed apart in the run list,
+  *Before and after* and the checks, as `Switch (192.0.2.1)`. Their backups
+  stay in one folder, and the second no longer writes over the first.
+**Fixed: backups**
+- **Leaving the Backups tab no longer loses a run.** Stop, the results and
+  the progress are there when you come back, and the next group of a
+  collection is started even with the tab closed.
+- **Stop pressed during a group's last device stops the collection.**
+- ***Before and after* sees lines that moved.** A configuration of more
+  than about 2,000 lines with two rules swapped read "no change".
+- ***Diff to previous* on two large captures no longer takes the
+  application down.**
+- **"Changed at last backup" is about the configuration.** With the tables
+  on it showed on every device after every run.
+- **A check limited to roles works for a device drawn under another name**
+  than the one it calls itself.
+- **A letter outside ASCII in a configuration is read whole.** It could be
+  filed as two broken characters, so two backups of an unchanged device
+  did not match.
+
+**Fixed: reaching devices**
+- **More prompts are recognised.** An ASA that shows its context or
+  failover state (`FW/pri/act#`), Comware and Huawei (`<name>`) and
+  wireless controllers (`(name) #`) could not be logged in to at all.
+- **`enable` works over telnet.**
+- **A hop lands only on the far device's prompt.** A banner line ending in
+  `#` or `>` could be taken for it, and the far device was then recorded
+  under the name of the one before it.
+- **With hopping on, a saved-login rule's login is offered to the device
+  the rule names**, not to the seed and every device on the way.
+- **A FortiGate's notice to accept is accepted once.** A second `a` was
+  sent as a command, which left later answers one command behind.
+- **An SSH login still under way when you close the project is closed.**
+  It used to finish afterwards and appear as a tab in the next project.
+- **"SSH in an external terminal" works for a device that uses the
+  project's login.** It was started as `ssh @host`.
+
+**Fixed: what is read from devices**
+- **A Cisco stack is read as a stack.** A stack of two was drawn as a
+  single switch; a Dell stack was read as an Aruba one.
+- **An Arista switch's MAC table and port channels are read.** Every
+  address was on a port called "ago", and no port channel was found.
+- **A switch's name does not decide what it is.** A Cisco switch named
+  like `SOUTH3C-SW1` was taken for H3C, and the crawl stopped at it.
+- **A device with no default route is no longer given one.**
+- A malformed spanning-tree line no longer makes a device vanish from a
+  crawl; a very long VLAN list no longer asks for gigabytes of memory; an
+  LLDP neighbour read over SNMP keeps its description; a Junos EVPN host
+  route has the host's address, not its router's.
+
+**Fixed: smaller**
+- A saved login's use is written in the log of the project that holds the
+  login.
+- On a Mac, *Show in folder* no longer opens an application bundle named
+  in a project file.
+- Reading a gateway's ARP table is counted by the rate limiter.
+
+**Changed: what Ctrl+Z takes back**
+- **Undo takes back one edit.** A field typed in the inspector, a name
+  changed on the canvas, a check added or removed, and the menus' *Lock*,
+  maintenance, flow direction, path type and *Reset routing* are each a
+  step. They used to take none, so one Undo took back every such edit
+  together with the action before them. Typing in one field is one step; a
+  pause of two seconds, another field or anything done in between starts
+  the next.
+- **Resizing a section is a step**, and a section pulled by its top or left
+  edge no longer drags everything in it along.
+
+**Changed: two copies of one project**
+- **Starting the application a second time brings the open window
+  forward.** Two copies used to run on the same data, each autosaving the
+  whole project over the other's work.
+- **A save is refused when the project was saved from somewhere else
+  since this window read it.** A banner says so and offers the two ways
+  on: *Save this window's over it*, or *Open the other, keep this as a
+  copy*. Nothing is written until you choose.
+- **A project kept in a company folder asks when both copies have
+  changed.** Which copy opens is decided by what this computer last read
+  from or wrote to the folder, not by the later clock. When only one side
+  changed, that one opens as before. When both did, you are asked which to
+  use, and the other is kept as a separate project, so nothing is lost
+  either way.
+- **Archive and Restore no longer make the local copy look newer.** It
+  then opened stale and replaced a colleague's work on the next save.
+- **Keeping a project in the folder never writes over a different
+  project** that already has that folder name: it takes the next free name
+  (`name-2`).
+- **Settings no longer removes the saved logins from a shared project.**
+  A login that is not on this computer is another engineer's. It is left
+  in place, and Settings says how many there are.
+
+**Fixed: discovery**
+- **A run that stops at the device limit says so**, with how many
+  addresses were still waiting, and lists what was not visited by reason.
+  With the default engine it used to read as an ordinary "Collected N
+  devices".
+- **A ticked subnet's scan no longer skips addresses the hop limit had set
+  aside.**
+- **The saved-login rules by device, subnet and vendor are used by the
+  default engine.** Each device is offered its rule's login first. They
+  were never used there, so a rule written to keep a login off devices
+  that lock an account did nothing.
+- **Two devices that share a hostname are drawn as two devices** when both
+  were logged in to at different addresses and their serial numbers
+  differ. They used to be folded into one device with both serials, and
+  the classic crawler followed nothing behind the second. The same serial
+  seen at two addresses is still one device.
+- **The second chassis of a StackWise Virtual or VSS pair reaches the
+  review**, with the link between the two and the links on its ports, and
+  a later crawl draws those links on it and not on the first.
+- **Leaving the Discover tab no longer loses a run.** Stop, progress, the
+  live table, the result and the review with its ticks are there when you
+  come back, for both engines and the ping sweep, until applied, dismissed
+  or the project is closed. A typed password is not kept.
+- **Building a collection's topology again no longer stores another
+  crawl run.** The change report compared a run with its own copy and
+  said nothing had changed; a stopped run is stored as cancelled.
+
+**Fixed: the diagram**
+- **The layouts leave sections, text, callouts and notes where they are**
+  and put a section back round its devices. They used to file each one as
+  an unlinked device in a row under the diagram.
+- **What is no longer drawn is no longer selected.** A filter, a hidden
+  view or a folded group took devices off the page still selected, and the
+  next Delete removed them unseen. *Select all* and the lasso select what
+  is drawn.
+- **A link end let go on a device that stands in a section goes to the
+  device**, not to the section.
+- **A link cannot be drawn to a folded group's box.** It was stored with
+  one end nowhere. A project that holds such a link has it removed when it
+  is opened.
+
+**Fixed: work that could be lost or removed unasked**
+- **An edit made while a save was being written is no longer marked
+  saved.** The top bar read *Saved* over a change that was not on disk,
+  and closing lost it. A save that came back after its project was closed,
+  or another opened, could also put the old project's details over the
+  open one.
+- **Delete on another screen no longer removes what is selected on the
+  diagram behind it.** With Addresses, Racks, Inventory or the guide open,
+  Delete and Backspace removed the diagram's selection unseen, and the
+  arrows moved it. The diagram's keys now act only while the diagram is in
+  use: not from another screen, and not under an open menu or dialog.
+  Ctrl+S and undo still work everywhere. Ctrl+C on text you have selected
+  copies the text.
+- **Delete removes what is selected, and only that.** A device clicked and
+  then left out of a box drawn round others went with them; the inspector
+  could show, and edit, a device other than the one highlighted. A
+  right-click on an object that is not selected now selects it alone, so
+  its **Delete** takes that object and not everything else selected.
+- **Deleting a selection no longer strips the checks from a locked device
+  it leaves in place**, and no longer leaves the checks of links that went
+  with their device running unseen.
+- **Throwing a paste away no longer deletes the original links.**
+- **Unsaved work offered back after a crash stays on offer until you
+  answer.** The next autosave used to discard it, and *Restore* then did
+  nothing.
+- **The diagram stops when the window loses focus in the middle of a
+  drag.** Held at the edge, it used to go on scrolling by itself, carrying
+  the device with it, until the button came up.
+- **The Discover form remembers what a run may log in to.** Kinds of device
+  unticked under *Log in to*, the engine, the transport, *hop through* and
+  the second-factor tick came back as their defaults after a look at
+  another tab, so a run could try logins on routers and firewalls that had
+  been taken out. They are now kept with the project like the rest of the
+  scan.
+
+**Fixed: checks that said the wrong thing**
+- **A TCP or UDP check left on the port its form shows now works.** It was
+  run with no port and failed for ever until the same number was typed in.
+- **On Windows, a target that is down no longer shows Up when a router
+  answers the ping** with an error ("TTL expired in transit", or any
+  unreachable reply on a Windows that is not in English).
+- **A check that could not be made is "Not checked", not Down.** A locked
+  vault, or a check with nothing to send to, used to turn the device red
+  and log an outage.
+- **A device or link in maintenance no longer has outages logged** for a
+  planned reload.
+- **ICMP checks of an IPv6 address on macOS** go to the program that speaks
+  IPv6.
+- **The availability report** no longer counts the time between two
+  monitoring sessions as whatever each check was last seen as, ends its
+  period when checks last ran, and gives a device with several checks a
+  history for each.
+- **A rack's status lights follow the checks as they run.**
+- **A check's 24-hour history** asks for as much as is kept and says from
+  when the results shown begin, where it used to show the last three hours
+  under that name.
+
+**Fixed: smaller**
+- Choosing a link no longer marks the project unsaved.
+- A right-click on the frame a selection box leaves opens the selection's
+  own menu.
+
+**Fixed: collecting and tracing a path**
+- **Two devices that carry the same interface MAC are two devices** where
+  each gave a serial and none is shared. Two firewall clusters left at the
+  same HA group were folded into one.
+- **A FortiGate is the gateway of its own subnets.** Its kernel table is
+  filed in the unit's own routing instance; a virtual IP read over REST is
+  applied as the destination NAT it is; its predefined services mean what
+  FortiOS means by them.
+- **A Nexus's and an Arista's per-VRF ARP entries and routes reach their
+  tables**, and a kernel route keeps all its next hops.
+- **A route to Null0 drops the packet** where the trace used to end
+  "delivered"; a static route that names only an interface is followed; a
+  connected route printed with the device's own address, as a Nexus writes
+  one, is attached.
+- **Each equal-cost leg leaves by its own interface**, two devices that
+  share a name are two choices of source, and a device whose routes were
+  never read says so.
+- On the Tracert tab a hop is named by the device that holds the address in
+  brackets. With a VRF named, a device's own traceroute is not asked for.
+- SONiC on an Arista switch is recognised as SONiC.
+
+**Fixed: import and export**
+- **The PDF report prints a table cell on as many lines as it takes.** A
+  long address or port name was cut.
+- **A connector's text is kept as the link's label** when a drawing is
+  imported. draw.io and Visio exports write a link's label and its ports,
+  and both readers take them back.
+- **Exporting every page gives each a file name of its own.** Pages whose
+  names came to the same letters were written over one another.
+- Two library shapes with one file name in different folders are two
+  shapes. A project package holds what is on the screen. A NetBox file
+  that begins with a byte-order mark is read. A name beginning with `=` in
+  the path's CSV is not run as a formula.
+
+**Fixed: the terminal and Meraki**
+- **A terminal session is heard whatever the window is showing.** Output
+  was lost, and a tab went on saying "open" over a session that had ended,
+  while another tab was in front.
+- A right-click paste goes in as a keyboard paste does. Changing the font
+  tells the device the new window size. A transcript writes a line when
+  the line is finished, and goes on in the same file when its session is
+  reopened.
+- **A Meraki backup reads every switch of a network.** It stopped at the
+  thirtieth and counted itself complete. The health check says what it
+  could not read.
+
+**Fixed: secrets in a kept configuration**
+- More passwords and keys are removed before a configuration is kept:
+  ones whose keyword is not the first word of the line (`ppp chap
+  password`, `ip ftp password`, `crypto isakmp key … address`), an IS-IS
+  password, a MACsec key, and what a show command prints of a key chain or
+  an SNMP community.
+
+**Fixed: the address register and racks**
+- **A subnet's next free address skips the subnets inside it.** It could
+  offer an address already used in a smaller subnet.
+- With one subnet chosen, a bulk action changes only the addresses listed.
+  The same address or subnet in two routing tables no longer stops either
+  being added. An import is one step of undo.
+- A PDU's rating is not counted in what a rack draws. A patch panel, a PDU
+  or a reservation dragged to another rack arrives whole.
+
+**Fixed: the window**
+- **"Are you sure" is asked again.** In the installed application,
+  removing a rack, a site or tenant in use, or a custom field went ahead
+  with nothing asked. The window now asks in its own dialog; deleting a
+  saved login asks too.
+- **What is reported is shown wherever you are**: on the folded dock and
+  along the bottom of the full screens, not only inside the open dock.
+- **On a Mac**: Print works, Command+click adds to a selection, a pinch
+  zooms the diagram and the racks, Save view asks for its name, and macOS
+  11 is the oldest that can run it.
+- A link in About or the guide opens in the system's browser.
+
+**Fixed: backups and the report**
+- **Devices sent from a crawl's review to Backups stay listed and are
+  backed up.**
+- **A Nexus is no longer "changed at last backup" at every backup.** The
+  line it writes for the time its configuration was read is set aside when
+  two readings are compared.
+- **The PDF report's Results are read from what was recorded**, and say
+  which period; its Changes compare the last two crawls that ran to their
+  end.
+- Two devices that share a name are each compared with themselves between
+  two crawls.
+
 ## 2.22.7 — 2026-11-27
 
 **Fixed**

@@ -1026,7 +1026,7 @@ dependencies = [
 
 [[package]]
 name = "corelens"
-version = "2.22.11"
+version = "2.22.12"
 dependencies = [
  "base64 0.22.1",
  "corelens-catalog",

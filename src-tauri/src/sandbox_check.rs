@@ -195,6 +195,9 @@ pub fn run(beyond: Option<String>) -> i32 {
         }
         match rt.block_on(corelens_probe::icmp::ping_program(&target, 2_000)) {
             Ok(p) => r.line(if p.outcome.is_success() { Verdict::Ok } else { Verdict::Fail }, &format!("system ping to {t}"), p.summary),
+            // A ping that never came back is not known to be refused: the
+            // word for that is the system's, when it gives one.
+            Err(e) if e.outcome == corelens_probe::types::Outcome::Timeout => r.line(Verdict::Fail, &format!("system ping to {t}"), format!("{} (started, and no answer came back)", e.summary)),
             Err(e) => r.line(Verdict::Denied, &format!("system ping to {t}"), e.summary),
         }
     }

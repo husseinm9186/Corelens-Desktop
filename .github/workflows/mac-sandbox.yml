@@ -108,7 +108,7 @@ jobs:
           3. Quit it. In Terminal, run the check, with your own router's or a
              switch's address at the end (or nothing, for this Mac only):
 
-             "/Applications/Corelens Sandbox Check.app/Contents/MacOS/Corelens Sandbox Check" --sandbox-check 192.168.1.1
+             "/Applications/Corelens Sandbox Check.app/Contents/MacOS/corelens" --sandbox-check 192.168.1.1
 
              If macOS asks about the local network, allow it, and run it again.
           4. Copy everything it printed into the chat. It is also saved in

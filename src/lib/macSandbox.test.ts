@@ -111,6 +111,10 @@ describe("the store build's own configuration", () => {
     expect(overlay.bundle.macOS.files).toEqual({ 'Resources/PrivacyInfo.xcprivacy': 'macos/PrivacyInfo.xcprivacy' });
   });
 
+  it("is filed under the store's category for it", () => {
+    expect(overlay.bundle.category).toBe('DeveloperTool');
+  });
+
   it('says it tracks no one and collects nothing', () => {
     const manifest = read('src-tauri/macos/PrivacyInfo.xcprivacy');
     expect(manifest).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
@@ -126,5 +130,64 @@ describe("the store build's own configuration", () => {
     expect(categories.sort()).toEqual(['NSPrivacyAccessedAPICategoryFileTimestamp', 'NSPrivacyAccessedAPICategorySystemBootTime']);
     // Inside the container, files the person picked, and elapsed time.
     for (const reason of ['C617.1', '3B52.1', '35F9.1']) expect(manifest).toContain(`<string>${reason}</string>`);
+  });
+});
+
+describe('the Mac App Store package', () => {
+  const wf = read('.github/workflows/mac-store.yml');
+  const step = (name: string) => wf.split(`- name: ${name}`)[1]?.split('- name:')[0] ?? '';
+
+  it('is made only when someone asks for it', () => {
+    expect(wf).toMatch(/on:\s*\n\s*workflow_dispatch:/);
+    expect(wf).not.toMatch(/\bpush:/);
+    expect(wf).not.toMatch(/pull_request/);
+  });
+
+  it('is the store edition: no updater, no self-check, under the store overlay', () => {
+    const build = step('Build the store edition');
+    expect(build).toContain('--config src-tauri/tauri.store.conf.json');
+    expect(build).toContain('--features custom-protocol,store -- --no-default-features');
+    expect(build).not.toContain('sandbox-check');
+    expect(build).not.toContain('sandboxcheck');
+    expect(build).toContain('--target universal-apple-darwin');
+  });
+
+  it('takes its certificates and profile from secrets, and keeps them in a keychain of its own that it deletes', () => {
+    for (const s of ['MAC_STORE_APP_P12', 'MAC_STORE_APP_P12_PASSWORD', 'MAC_STORE_INSTALLER_P12', 'MAC_STORE_INSTALLER_P12_PASSWORD', 'MAC_STORE_PROFILE']) {
+      expect(wf).toContain(`secrets.${s} }}`);
+    }
+    expect(wf).toContain('security create-keychain');
+    const forget = step('Forget the keychain');
+    expect(forget).toContain('if: always()');
+    expect(forget).toContain('security delete-keychain');
+    // Nothing secret is printed or kept as a file.
+    expect(wf).not.toMatch(/echo[^\n]*\$\{\{\s*secrets\./);
+    expect(step('Certificates into a keychain of its own')).toContain('rm -f');
+  });
+
+  it('checks the profile is for this identifier before it signs anything', () => {
+    const profile = step('The profile');
+    expect(profile).toContain('security cms -D -i');
+    expect(profile).toContain('com.apple.application-identifier');
+    expect(profile).toContain('tauri.store.conf.json');
+  });
+
+  it('signs inside out: the sidecar, its programs inheriting the sandbox, then the app with the profile', () => {
+    const sign = step('Sign for the store');
+    const nested = sign.indexOf('--entitlements sidecar/build/inherit.entitlements');
+    const app = sign.indexOf('--entitlements "$ent" "$app"');
+    expect(nested).toBeGreaterThan(-1);
+    expect(app).toBeGreaterThan(nested);
+    expect(sign).toContain('embedded.provisionprofile');
+    expect(sign).toContain('cp src-tauri/macos/sandbox.entitlements "$ent"');
+    expect(sign).toContain('Add :com.apple.application-identifier string');
+    expect(sign).toContain('Add :com.apple.developer.team-identifier string');
+    expect(sign).toContain('codesign --verify --strict');
+  });
+
+  it('wraps it in an installer package signed with the installer identity', () => {
+    const pkg = step('The installer package');
+    expect(pkg).toContain('productbuild --component "$app" /Applications');
+    expect(pkg).toContain('pkgutil --check-signature');
   });
 });

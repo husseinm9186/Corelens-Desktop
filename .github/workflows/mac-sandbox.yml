@@ -105,7 +105,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/server"
           ditto "$app" "$copy"
           cp src-tauri/macos/sandbox.entitlements "$RUNNER_TEMP/server.entitlements"
-          plutil -insert com.apple.security.network.server -bool YES "$RUNNER_TEMP/server.entitlements"
+          /usr/libexec/PlistBuddy -c "Add :com.apple.security.network.server bool true" "$RUNNER_TEMP/server.entitlements"
           codesign --force --sign - --entitlements "$RUNNER_TEMP/server.entitlements" "$copy"
           codesign -d --entitlements - "$copy" || true
           perl -e 'alarm 300; exec @ARGV' "$copy/Contents/MacOS/${{ steps.sign.outputs.exe }}" --sandbox-check 2>&1 | tee sandbox-check-runner-server.txt

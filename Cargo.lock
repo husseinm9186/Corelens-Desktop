@@ -1172,6 +1172,7 @@ dependencies = [
  "rustls-pki-types",
  "serde",
  "serde_json",
+ "socket2",
  "thiserror 1.0.69",
  "tokio",
  "tokio-rustls",

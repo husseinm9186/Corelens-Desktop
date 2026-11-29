@@ -26,6 +26,11 @@ rustls-pki-types = "1"
 webpki-roots = "1"
 dns-lookup = "4"
 
+# The ping a Mac sends from this program: an unprivileged ICMP socket of the
+# datagram kind (icmp_socket.rs). Already in the tree through tokio.
+[target.'cfg(unix)'.dependencies]
+socket2 = "0.6"
+
 [dev-dependencies]
 serde_json = "1"
 # Properties the readers keep, on any input.

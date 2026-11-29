@@ -94,23 +94,6 @@ jobs:
           perl -e 'alarm 300; exec @ARGV' "$app/Contents/MacOS/${{ steps.sign.outputs.exe }}" --sandbox-check 2>&1 | tee sandbox-check-runner.txt
           { echo '### The self-check on the runner'; echo '```'; cat sandbox-check-runner.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      # The same build, a copy, with network.server added: whether the
-      # socket's read and the multicast send need it. Only this copy has
-      # it; the store's entitlements are not changed by this step.
-      - name: The self-check, with network.server
-        continue-on-error: true
-        run: |
-          app="${{ steps.sign.outputs.app }}"
-          copy="$RUNNER_TEMP/server/$(basename "$app")"
-          mkdir -p "$RUNNER_TEMP/server"
-          ditto "$app" "$copy"
-          cp src-tauri/macos/sandbox.entitlements "$RUNNER_TEMP/server.entitlements"
-          /usr/libexec/PlistBuddy -c "Add :com.apple.security.network.server bool true" "$RUNNER_TEMP/server.entitlements"
-          codesign --force --sign - --entitlements "$RUNNER_TEMP/server.entitlements" "$copy"
-          codesign -d --entitlements - "$copy" || true
-          perl -e 'alarm 300; exec @ARGV' "$copy/Contents/MacOS/${{ steps.sign.outputs.exe }}" --sandbox-check 2>&1 | tee sandbox-check-runner-server.txt
-          { echo '### The self-check on the runner, with network.server'; echo '```'; cat sandbox-check-runner-server.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-
       - name: Package it
         run: |
           app="${{ steps.sign.outputs.app }}"

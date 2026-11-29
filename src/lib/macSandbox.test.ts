@@ -31,6 +31,10 @@ describe('what the sandboxed app asks for', () => {
         'com.apple.security.app-sandbox',
         // SSH, telnet, SNMP, the APIs, pings and traces: all go out.
         'com.apple.security.network.client',
+        // The answers to pings and traces, and multicast name queries: the
+        // sandbox counts a reply to an unconnected socket as incoming and
+        // refuses it without this. Nothing listens on a port.
+        'com.apple.security.network.server',
         // The serial console.
         'com.apple.security.device.serial',
         // Folders and files the person picks in a dialog...
@@ -39,11 +43,10 @@ describe('what the sandboxed app asks for', () => {
         'com.apple.security.files.bookmarks.app-scope',
       ].sort(),
     );
-    expect(trueKeys(app)).toHaveLength(5);
+    expect(trueKeys(app)).toHaveLength(6);
   });
 
-  it('listens for nothing and asks for no exception', () => {
-    expect(app).not.toContain('network.server');
+  it('asks for no exception', () => {
     expect(app).not.toContain('temporary-exception');
   });
 
@@ -78,16 +81,6 @@ describe('the sandboxed test build', () => {
     expect(wf).toContain('--config src-tauri/tauri.store.conf.json');
     expect(wf).toContain('sidecar/build/inherit.entitlements');
     expect(wf).toContain('--sandbox-check');
-  });
-
-  it('tries network.server on a copy only, never in the entitlements it ships', () => {
-    const step = wf.split('The self-check, with network.server')[1]?.split('- name:')[0] ?? '';
-    expect(step).toContain('/usr/libexec/PlistBuddy -c "Add :com.apple.security.network.server bool true" "$RUNNER_TEMP/server.entitlements"');
-    expect(step).toContain('codesign --force --sign - --entitlements "$RUNNER_TEMP/server.entitlements" "$copy"');
-    expect(step).toContain('continue-on-error: true');
-    const signed = wf.split('- name: Sign it for the sandbox')[1]?.split('- name:')[0] ?? '';
-    expect(signed).toContain('--entitlements src-tauri/macos/sandbox.entitlements "$app"');
-    expect(signed).not.toContain('network.server');
   });
 
   it('runs the ping and bookmark tests on a Mac, as the release build does', () => {

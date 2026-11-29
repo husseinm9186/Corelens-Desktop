@@ -4,11 +4,11 @@
   "version": "2.22.12",
   "description": "Corelens — Network Diagramming & Validation. Local-first topology drawing, live link validation and IP address management.",
   "author": {
-    "name": "Mohammed Almoola",
-    "url": "https://www.linkedin.com/in/malmoola"
+    "name": "Ritaj LLC",
+    "url": "https://github.com/husseinm9186/Corelens-Desktop"
   },
-  "license": "LicenseRef-Almoola-Free-Proprietary",
-  "homepage": "https://www.linkedin.com/in/malmoola",
+  "license": "LicenseRef-Ritaj-Free-Proprietary",
+  "homepage": "https://github.com/husseinm9186/Corelens-Desktop",
   "type": "module",
   "scripts": {
     "dev": "vite",

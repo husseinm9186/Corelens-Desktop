@@ -202,6 +202,14 @@ pub fn run(beyond: Option<String>) -> i32 {
         }
     }
     let trace_to = beyond.clone().unwrap_or_else(|| "127.0.0.1".into());
+    #[cfg(unix)]
+    if let Ok(target) = corelens_probe::validate::parse_target(&trace_to) {
+        match rt.block_on(corelens_probe::icmp_socket::trace(&target, 15_000)) {
+            Ok(t) if t.hops.iter().any(|h| h.probes.iter().any(|p| p.host.is_some())) => r.line(Verdict::Ok, &format!("trace from the app to {trace_to}"), format!("{} hops", t.hops.len())),
+            Ok(t) => r.line(Verdict::Fail, &format!("trace from the app to {trace_to}"), format!("{} hops, none answered", t.hops.len())),
+            Err(corelens_probe::icmp_socket::Refused(e)) => r.line(io_verdict(&e), &format!("trace from the app to {trace_to}"), format!("the ICMP socket was refused: {e}")),
+        }
+    }
     match rt.block_on(corelens_probe::run_traceroute(&trace_to, 15_000)) {
         Ok(t) if !t.hops.is_empty() => r.line(Verdict::Ok, &format!("traceroute to {trace_to}"), format!("{} hops", t.hops.len())),
         Ok(_) => r.line(Verdict::Fail, &format!("traceroute to {trace_to}"), "ran, and no hop was read"),

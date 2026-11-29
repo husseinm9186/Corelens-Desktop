@@ -222,32 +222,57 @@ fn fresh() -> (u16, u16, [u8; 16]) {
     (id, seq, token)
 }
 
+/// The address a target names: itself, or the first its name resolves to.
+#[cfg(unix)]
+async fn address_of(target: &crate::validate::Target) -> Option<IpAddr> {
+    match target {
+        crate::validate::Target::Ip(ip) => Some(*ip),
+        crate::validate::Target::Host(name) => tokio::net::lookup_host((name.as_str(), 0)).await.ok()?.next().map(|a| a.ip()),
+    }
+}
+
+/// An unprivileged ICMP socket for this address's family, under tokio's
+/// datagram type: it reads and writes whole datagrams with their address,
+/// which is all an ICMP socket needs.
+#[cfg(unix)]
+fn open(ip: IpAddr) -> Result<tokio::net::UdpSocket, Refused> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let (domain, protocol) = if ip.is_ipv6() { (Domain::IPV6, Protocol::ICMPV6) } else { (Domain::IPV4, Protocol::ICMPV4) };
+    let socket = Socket::new(domain, Type::DGRAM, Some(protocol)).map_err(Refused)?;
+    socket.set_nonblocking(true).map_err(Refused)?;
+    tokio::net::UdpSocket::from_std(std::net::UdpSocket::from(socket)).map_err(Refused)
+}
+
+/// Waits until `deadline` for this request's answer: what was heard and
+/// how long after `sent`, or nothing.
+#[cfg(unix)]
+async fn listen(socket: &tokio::net::UdpSocket, ip: IpAddr, id: u16, seq: u16, token: &[u8; 16], sent: std::time::Instant, deadline: tokio::time::Instant) -> Result<Option<(Heard, f64)>, std::io::Error> {
+    let id_set_by_kernel = cfg!(target_os = "linux");
+    let mut buf = vec![0u8; 2048];
+    loop {
+        let (n, from) = match tokio::time::timeout_at(deadline, socket.recv_from(&mut buf)).await {
+            Err(_) => return Ok(None),
+            Ok(read) => read?,
+        };
+        let heard = read_answer(&buf[..n], from.ip(), ip, id, seq, token, id_set_by_kernel);
+        if heard != Heard::NotOurs {
+            return Ok(Some((heard, sent.elapsed().as_secs_f64() * 1000.0)));
+        }
+    }
+}
+
 /// One echo to the target, answered within `timeout_ms` or not.
 #[cfg(unix)]
 pub async fn ping(target: &crate::validate::Target, timeout_ms: u64) -> Result<PingParse, Refused> {
-    use socket2::{Domain, Protocol, Socket, Type};
     use std::net::SocketAddr;
     use std::time::{Duration, Instant};
 
-    let ip = match target {
-        crate::validate::Target::Ip(ip) => *ip,
-        crate::validate::Target::Host(name) => match tokio::net::lookup_host((name.as_str(), 0)).await.map(|mut a| a.next()) {
-            Ok(Some(addr)) => addr.ip(),
-            _ => {
-                return Ok(PingParse { outcome: Outcome::DnsFailure, rtt_ms: None, summary: "Host name could not be resolved".into() });
-            }
-        },
+    let Some(ip) = address_of(target).await else {
+        return Ok(PingParse { outcome: Outcome::DnsFailure, rtt_ms: None, summary: "Host name could not be resolved".into() });
     };
-    let v6 = ip.is_ipv6();
-    let (domain, protocol) = if v6 { (Domain::IPV6, Protocol::ICMPV6) } else { (Domain::IPV4, Protocol::ICMPV4) };
-    let socket = Socket::new(domain, Type::DGRAM, Some(protocol)).map_err(Refused)?;
-    socket.set_nonblocking(true).map_err(Refused)?;
-    // A datagram socket under tokio's own type: it reads and writes whole
-    // datagrams with their address, which is all an ICMP socket needs.
-    let socket = tokio::net::UdpSocket::from_std(std::net::UdpSocket::from(socket)).map_err(Refused)?;
-
+    let socket = open(ip)?;
     let (id, seq, token) = fresh();
-    let packet = echo_request(v6, id, seq, &token);
+    let packet = echo_request(ip.is_ipv6(), id, seq, &token);
     let sent = Instant::now();
     if let Err(e) = socket.send_to(&packet, SocketAddr::new(ip, 0)).await {
         let unreachable = matches!(e.raw_os_error(), Some(libc_codes::EHOSTUNREACH) | Some(libc_codes::ENETUNREACH));
@@ -257,23 +282,91 @@ pub async fn ping(target: &crate::validate::Target, timeout_ms: u64) -> Result<P
             PingParse { outcome: Outcome::OsError, rtt_ms: None, summary: format!("Could not send the ping: {e}") }
         });
     }
-
     let deadline = tokio::time::Instant::now() + Duration::from_millis(timeout_ms.max(1));
-    let id_set_by_kernel = cfg!(target_os = "linux");
-    let mut buf = vec![0u8; 2048];
-    loop {
-        let read = tokio::time::timeout_at(deadline, socket.recv_from(&mut buf)).await;
-        let (n, from) = match read {
-            Err(_) => return Ok(outcome_of(None, None, ip)),
-            Ok(Err(e)) => return Ok(PingParse { outcome: Outcome::OsError, rtt_ms: None, summary: format!("Could not read the answer: {e}") }),
-            Ok(Ok(got)) => got,
-        };
-        let heard = read_answer(&buf[..n], from.ip(), ip, id, seq, &token, id_set_by_kernel);
-        if heard != Heard::NotOurs {
-            let rtt = (heard == Heard::Reply).then(|| sent.elapsed().as_secs_f64() * 1000.0);
-            return Ok(outcome_of(Some(heard), rtt, ip));
+    match listen(&socket, ip, id, seq, &token, sent, deadline).await {
+        Ok(Some((heard, rtt))) => Ok(outcome_of(Some(heard), (heard == Heard::Reply).then_some(rtt), ip)),
+        Ok(None) => Ok(outcome_of(None, None, ip)),
+        Err(e) => Ok(PingParse { outcome: Outcome::OsError, rtt_ms: None, summary: format!("Could not read the answer: {e}") }),
+    }
+}
+
+/// Whether a hop's answers end the trace: the target answered, or a router
+/// said there is no way on.
+pub fn ends_trace(answers: &[Option<Heard>]) -> bool {
+    answers.iter().flatten().any(|h| matches!(h, Heard::Reply | Heard::Error { kind: ErrorKind::Unreachable, .. }))
+}
+
+/// A hop as the system's traceroute reports one: who answered each probe,
+/// and when.
+pub fn hop_from(hop: u32, probes: &[(Option<Heard>, Option<f64>)], target: IpAddr) -> crate::traceroute::TracerouteHop {
+    let probes = probes
+        .iter()
+        .map(|(heard, rtt)| {
+            let host = match heard {
+                Some(Heard::Reply) => Some(target.to_string()),
+                Some(Heard::Error { from, .. }) => Some(from.to_string()),
+                _ => None,
+            };
+            crate::traceroute::TracerouteProbe { rtt_ms: if host.is_some() { *rtt } else { None }, host }
+        })
+        .collect();
+    crate::traceroute::TracerouteHop { hop, probes }
+}
+
+/// Probes per hop, how long each waits, and how far a trace goes: the
+/// system traceroute's defaults, but for a two-second wait.
+const TRACE_PROBES: u32 = 3;
+const TRACE_WAIT_MS: u64 = 2_000;
+const TRACE_MAX_HOPS: u32 = 30;
+
+/// A traceroute sent from this program: echoes with a time to live of one,
+/// two, three…, each router on the way answering that it ran out, until the
+/// target answers or `timeout_ms` is spent. `complete` is false when the
+/// time ran out first. A Mac hands the routers' errors to the socket; Linux
+/// does not, which is why Linux keeps its traceroute program.
+#[cfg(unix)]
+pub async fn trace(target: &crate::validate::Target, timeout_ms: u64) -> Result<crate::traceroute::TracerouteResult, Refused> {
+    use socket2::SockRef;
+    use std::net::SocketAddr;
+    use std::time::{Duration, Instant};
+
+    let name = target.as_str();
+    let Some(ip) = address_of(target).await else {
+        return Ok(crate::traceroute::TracerouteResult { target: name, hops: Vec::new(), complete: true });
+    };
+    let socket = open(ip)?;
+    let (id, first, token) = fresh();
+    let mut seq = first;
+    let end = tokio::time::Instant::now() + Duration::from_millis(timeout_ms.max(1));
+    let mut hops = Vec::new();
+    for ttl in 1..=TRACE_MAX_HOPS {
+        let set = if ip.is_ipv6() { SockRef::from(&socket).set_unicast_hops_v6(ttl) } else { socket.set_ttl(ttl) };
+        set.map_err(Refused)?;
+        let mut answers = Vec::new();
+        for _ in 0..TRACE_PROBES {
+            if tokio::time::Instant::now() >= end {
+                hops.push(hop_from(ttl, &answers, ip));
+                return Ok(crate::traceroute::TracerouteResult { target: name, hops, complete: false });
+            }
+            seq = seq.wrapping_add(1);
+            let packet = echo_request(ip.is_ipv6(), id, seq, &token);
+            let sent = Instant::now();
+            let heard = match socket.send_to(&packet, SocketAddr::new(ip, 0)).await {
+                Err(_) => None,
+                Ok(_) => {
+                    let deadline = (tokio::time::Instant::now() + Duration::from_millis(TRACE_WAIT_MS)).min(end);
+                    listen(&socket, ip, id, seq, &token, sent, deadline).await.ok().flatten()
+                }
+            };
+            answers.push(heard.map_or((None, None), |(h, rtt)| (Some(h), Some(rtt))));
+        }
+        let done = ends_trace(&answers.iter().map(|(h, _)| *h).collect::<Vec<_>>());
+        hops.push(hop_from(ttl, &answers, ip));
+        if done {
+            break;
         }
     }
+    Ok(crate::traceroute::TracerouteResult { target: name, hops, complete: true })
 }
 
 /// The two errors a send can give that mean "no way there", by number, so
@@ -471,6 +564,37 @@ mod tests {
         if let Ok(p) = ping(&target, 300).await {
             assert_ne!(p.outcome, Outcome::Success, "{}", p.summary);
             assert!(started.elapsed() < std::time::Duration::from_millis(1_500), "{:?}", started.elapsed());
+        }
+    }
+
+    #[test]
+    fn a_trace_ends_at_the_target_or_where_the_way_is_shut() {
+        let router = ROUTER4;
+        assert!(!ends_trace(&[Some(Heard::Error { kind: ErrorKind::TimeExceeded, from: router }), None]));
+        assert!(!ends_trace(&[None, None, None]));
+        assert!(ends_trace(&[None, Some(Heard::Reply)]));
+        assert!(ends_trace(&[Some(Heard::Error { kind: ErrorKind::Unreachable, from: router })]));
+    }
+
+    #[test]
+    fn a_hops_probes_name_who_answered_and_how_long_it_took() {
+        let hop = hop_from(3, &[(Some(Heard::Error { kind: ErrorKind::TimeExceeded, from: ROUTER4 }), Some(4.5)), (None, None), (Some(Heard::Reply), Some(6.0))], TARGET4);
+        assert_eq!(hop.hop, 3);
+        use crate::traceroute::TracerouteProbe;
+        assert_eq!(hop.probes[0], TracerouteProbe { host: Some("198.51.100.1".into()), rtt_ms: Some(4.5) });
+        assert_eq!(hop.probes[1], TracerouteProbe { host: None, rtt_ms: None });
+        assert_eq!(hop.probes[2], TracerouteProbe { host: Some("192.0.2.7".into()), rtt_ms: Some(6.0) });
+    }
+
+    /// Loopback is one hop away and answers it.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_trace_to_loopback_is_one_hop_that_answers() {
+        let target = crate::validate::parse_target("127.0.0.1").unwrap();
+        if let Ok(r) = trace(&target, 10_000).await {
+            assert!(r.complete, "{r:?}");
+            assert_eq!(r.hops.len(), 1, "{r:?}");
+            assert!(r.hops[0].probes.iter().any(|p| p.host.as_deref() == Some("127.0.0.1") && p.rtt_ms.is_some()), "{r:?}");
         }
     }
 

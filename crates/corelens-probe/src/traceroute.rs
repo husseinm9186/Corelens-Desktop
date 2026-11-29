@@ -1,4 +1,6 @@
-//! Traceroute via a controlled invocation of the platform's own traceroute
+//! Traceroute: on a Mac sent from this program (`icmp_socket::trace`);
+//! elsewhere, and where the socket is refused, by a controlled invocation of
+//! the platform's own traceroute
 //! binary — the same pattern `icmp.rs` uses for ping, rather than
 //! a raw ICMP/UDP socket, which needs elevated privileges on Linux. An
 //! on-demand diagnostic, not a recurring probe: there is no pass/fail
@@ -177,6 +179,15 @@ pub fn parse_traceroute_output(stdout: &str) -> Vec<TracerouteHop> {
 /// run for minutes.
 pub async fn run_traceroute(raw_target: &str, timeout_ms: u64) -> Result<TracerouteResult, String> {
     let target = parse_target(raw_target).map_err(|e| e.to_string())?;
+    // On a Mac, from this program, as its pings are (`icmp_socket`); the
+    // system's traceroute, which a sandbox will not start, only where the
+    // socket is refused.
+    #[cfg(unix)]
+    if crate::icmp_socket::PingMethod::here() == crate::icmp_socket::PingMethod::Socket {
+        if let Ok(result) = crate::icmp_socket::trace(&target, timeout_ms).await {
+            return Ok(result);
+        }
+    }
     let wait_secs = 2u32;
     let program = if cfg!(windows) { "tracert.exe" } else { "traceroute" };
     let mut cmd = Command::new(program);

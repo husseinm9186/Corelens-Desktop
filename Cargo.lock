@@ -1033,6 +1033,7 @@ dependencies = [
  "corelens-collect",
  "corelens-discover",
  "corelens-formats",
+ "corelens-macos",
  "corelens-meraki",
  "corelens-path",
  "corelens-probe",
@@ -1134,6 +1135,14 @@ dependencies = [
  "roxmltree",
  "serde",
  "zip",
+]
+
+[[package]]
+name = "corelens-macos"
+version = "0.1.0"
+dependencies = [
+ "objc2",
+ "objc2-foundation",
 ]
 
 [[package]]

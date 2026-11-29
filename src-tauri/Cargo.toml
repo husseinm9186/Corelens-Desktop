@@ -21,6 +21,7 @@ corelens-catalog = { path = "../crates/corelens-catalog" }
 corelens-collect = { path = "../crates/corelens-collect" }
 corelens-topology = { path = "../crates/corelens-topology" }
 corelens-path = { path = "../crates/corelens-path" }
+corelens-macos = { path = "../crates/corelens-macos" }
 # Every message from the page passes a sandboxed frame first.
 tauri = { version = "2", features = ["isolation"] }
 tauri-plugin-dialog = "2"

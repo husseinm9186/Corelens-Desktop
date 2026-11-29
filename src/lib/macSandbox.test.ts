@@ -80,10 +80,12 @@ describe('the sandboxed test build', () => {
     expect(wf).toContain('--sandbox-check');
   });
 
-  it('runs the ping tests on a Mac, as the release build does', () => {
-    expect(wf).toContain('cargo test -p corelens-probe --lib icmp');
+  it('runs the ping and bookmark tests on a Mac, as the release build does', () => {
     const mac = read('.github/workflows/build.yml').split('bundle-macos:')[1]?.split(/\n {2}[a-z-]+:\n/)[0] ?? '';
-    expect(mac).toContain('cargo test -p corelens-probe --lib icmp');
+    for (const run of ['cargo test -p corelens-probe --lib icmp', 'cargo test -p corelens-macos']) {
+      expect(wf).toContain(run);
+      expect(mac).toContain(run);
+    }
   });
 
   it('keeps the self-check and the store edition compiling on every push', () => {

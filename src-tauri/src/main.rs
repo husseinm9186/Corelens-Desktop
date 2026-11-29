@@ -26,6 +26,7 @@ mod updater;
 mod shared;
 mod db;
 mod edition;
+mod folder_access;
 #[cfg(feature = "sandbox-check")]
 mod sandbox_check;
 
@@ -220,6 +221,11 @@ fn main() {
         // leaves the sweeping until next time.
         Err(e) => eprintln!("could not sweep up after deleted projects: {e}"),
     }
+    // The Mac App Store's build: the folders picked before, opened again
+    // for this run (the sandbox forgets them when the app quits).
+    for problem in folder_access::reopen_all(&conn, edition::STORE) {
+        eprintln!("a kept folder could not be opened again: {problem}");
+    }
     // What the last process left unfinished is swept up in `setup`, once
     // this is known to be the only copy running: see `after_the_last_process`.
     let (engine, rx) = Engine::new(DEFAULT_MAX_CONCURRENCY);
@@ -330,6 +336,7 @@ fn main() {
             commands::close_dock_windows,
             updater::check_for_update,
             updater::install_update,
+            folder_access::keep_folder_access,
             commands::list_icon_library,
             commands::list_bundled_icons,
             commands::list_stencil_packs,

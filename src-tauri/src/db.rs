@@ -12,7 +12,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-pub const SCHEMA_VERSION: i64 = 9;
+pub const SCHEMA_VERSION: i64 = 10;
 /// Bumped whenever the diagram document shape changes; the frontend migrates.
 pub const DOCUMENT_VERSION: i64 = 1;
 
@@ -539,6 +539,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     crate::collection_db::typed_columns(conn)?;
     crate::collection_db::run_columns(conn)?;
     crate::collection_db::topology_tables(conn)?;
+    crate::folder_access::table(conn)?;
 
     apply_migrations(conn, MIGRATIONS)
 }
@@ -556,7 +557,7 @@ pub fn migrate_for_tests(conn: &Connection) {
     migrate(conn).expect("the schema applies to an empty database");
 }
 
-const MIGRATIONS: &[Migration] = &[(2, split_settings_per_project), (3, crawl_runs_written_as_they_go), (4, projects_in_folders), (5, credentials_have_owners), (6, crate::collection_db::discovery_tables), (7, crate::collection_db::shadow_columns), (8, crate::collection_db::topology_tables), (9, logins_and_host_keys_per_project)];
+const MIGRATIONS: &[Migration] = &[(2, split_settings_per_project), (3, crawl_runs_written_as_they_go), (4, projects_in_folders), (5, credentials_have_owners), (6, crate::collection_db::discovery_tables), (7, crate::collection_db::shadow_columns), (8, crate::collection_db::topology_tables), (9, logins_and_host_keys_per_project), (10, crate::folder_access::table)];
 
 /// The steps that take a database from its version to
 /// `SCHEMA_VERSION`, in one transaction with the version bump last.

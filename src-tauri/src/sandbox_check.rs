@@ -164,6 +164,14 @@ pub fn run(beyond: Option<String>) -> i32 {
         Err(e) => r.line(io_verdict(&e), "temporary folder", e.to_string()),
     }
 
+    // A folder kept the way the store's build keeps a picked one: a
+    // security-scoped bookmark made and opened again. Here it is the
+    // container's own temporary folder; a picked one is tried by hand.
+    match corelens_macos::bookmark(&std::env::temp_dir()).and_then(|b| corelens_macos::reopen(&b)) {
+        Ok(back) => r.line(Verdict::Ok, "folder bookmark", format!("made and opened again: {}", back.path.display())),
+        Err(e) => r.line(Verdict::Fail, "folder bookmark", e),
+    }
+
     // The keychain: a test entry of its own, written, read and removed.
     match keyring::Entry::new("Corelens Desktop sandbox check", "check") {
         Err(e) => r.line(Verdict::Fail, "keychain", e.to_string()),

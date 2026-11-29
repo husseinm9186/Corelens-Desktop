@@ -45,6 +45,7 @@ describe('what Corelens says its own licence is', () => {
       'crates/corelens-path/Cargo.toml',
       'crates/corelens-probe/Cargo.toml',
       'crates/corelens-topology/Cargo.toml',
+      'crates/corelens-macos/Cargo.toml',
     ]) {
       const text = read(f);
       expect(text, f).not.toMatch(/almoola|mohammed|linkedin/i);
@@ -82,6 +83,7 @@ describe('what Corelens says its own licence is', () => {
       'crates/corelens-discover/Cargo.toml',
       'crates/corelens-meraki/Cargo.toml',
       'crates/corelens-formats/Cargo.toml',
+      'crates/corelens-macos/Cargo.toml',
     ]) {
       const text = read(manifest);
       expect(text, manifest).toContain(`license = "${LICENCE_ID}"`);

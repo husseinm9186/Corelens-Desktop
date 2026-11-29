@@ -47,6 +47,9 @@ jobs:
       - name: The ping tests on a Mac
         run: cargo test -p corelens-probe --lib icmp
 
+      - name: The bookmark tests on a Mac
+        run: cargo test -p corelens-macos
+
       - uses: actions/setup-python@v6
         with:
           python-version-file: sidecar/.python-version

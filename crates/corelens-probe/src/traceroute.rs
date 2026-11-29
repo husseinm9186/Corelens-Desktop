@@ -322,9 +322,25 @@ async fn run_bounded(mut cmd: Command, wall: Duration) -> std::io::Result<Bounde
     Ok(BoundedRun { stdout: taken(&out), stderr: taken(&err), complete })
 }
 
+/// Whether anything on the way answered. Hops of nothing but lost probes
+/// say no more about the path than no hops at all.
+pub fn answered(t: &TracerouteResult) -> bool {
+    t.hops.iter().any(|h| h.probes.iter().any(|p| p.host.is_some()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_trace_where_nothing_answered_is_not_counted_as_read() {
+        let silent = |hop| TracerouteHop { hop, probes: vec![TracerouteProbe { host: None, rtt_ms: None }; 3] };
+        let mut t = TracerouteResult { target: "192.0.2.9".into(), hops: (1..=30).map(silent).collect(), complete: true };
+        assert!(!answered(&t), "thirty hops of stars say nothing about the path");
+        assert!(!answered(&TracerouteResult { target: "192.0.2.9".into(), hops: Vec::new(), complete: true }));
+        t.hops[4].probes[1] = TracerouteProbe { host: Some("198.51.100.1".into()), rtt_ms: Some(3.0) };
+        assert!(answered(&t), "one router answering is a path read");
+    }
 
     #[test]
     fn arg_vector_sends_a_target_once_and_bounds_the_run() {

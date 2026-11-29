@@ -219,8 +219,8 @@ pub fn run(beyond: Option<String>) -> i32 {
         }
     }
     match rt.block_on(corelens_probe::run_traceroute(&trace_to, 15_000)) {
-        Ok(t) if !t.hops.is_empty() => r.line(Verdict::Ok, &format!("traceroute to {trace_to}"), format!("{} hops", t.hops.len())),
-        Ok(_) => r.line(Verdict::Fail, &format!("traceroute to {trace_to}"), "ran, and no hop was read"),
+        Ok(t) if corelens_probe::traceroute::answered(&t) => r.line(Verdict::Ok, &format!("traceroute to {trace_to}"), format!("{} hops", t.hops.len())),
+        Ok(t) => r.line(Verdict::Fail, &format!("traceroute to {trace_to}"), format!("ran, {} hops, and nothing on the way answered", t.hops.len())),
         Err(e) => r.line(Verdict::Denied, &format!("traceroute to {trace_to}"), e),
     }
 

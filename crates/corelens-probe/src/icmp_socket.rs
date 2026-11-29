@@ -315,8 +315,11 @@ pub fn hop_from(hop: u32, probes: &[(Option<Heard>, Option<f64>)], target: IpAdd
 
 /// Probes per hop, how long each waits, and how far a trace goes: the
 /// system traceroute's defaults, but for a two-second wait.
+#[cfg(unix)]
 const TRACE_PROBES: u32 = 3;
+#[cfg(unix)]
 const TRACE_WAIT_MS: u64 = 2_000;
+#[cfg(unix)]
 const TRACE_MAX_HOPS: u32 = 30;
 
 /// A traceroute sent from this program: echoes with a time to live of one,
@@ -351,11 +354,19 @@ pub async fn trace(target: &crate::validate::Target, timeout_ms: u64) -> Result<
             seq = seq.wrapping_add(1);
             let packet = echo_request(ip.is_ipv6(), id, seq, &token);
             let sent = Instant::now();
+            // A send with no way on is a lost probe; any other refusal of
+            // the socket, the sandbox's included, ends the trace so the
+            // caller can say so or try the program, rather than report
+            // thirty hops of silence.
             let heard = match socket.send_to(&packet, SocketAddr::new(ip, 0)).await {
-                Err(_) => None,
+                Err(e) if matches!(e.raw_os_error(), Some(libc_codes::EHOSTUNREACH) | Some(libc_codes::ENETUNREACH)) => None,
+                Err(e) => return Err(Refused(e)),
                 Ok(_) => {
                     let deadline = (tokio::time::Instant::now() + Duration::from_millis(TRACE_WAIT_MS)).min(end);
-                    listen(&socket, ip, id, seq, &token, sent, deadline).await.ok().flatten()
+                    match listen(&socket, ip, id, seq, &token, sent, deadline).await {
+                        Err(e) if matches!(e.raw_os_error(), Some(libc_codes::EHOSTUNREACH) | Some(libc_codes::ENETUNREACH)) => None,
+                        read => read.map_err(Refused)?,
+                    }
                 }
             };
             answers.push(heard.map_or((None, None), |(h, rtt)| (Some(h), Some(rtt))));

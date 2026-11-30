@@ -39,6 +39,7 @@ const CONTRAST_SCALE_FLOOR = 1.15;
 
 export default function App() {
   const meta = useStore((s) => s.meta);
+  const foldersNotReopened = useStore((s) => s.foldersNotReopened);
   const highContrast = useStore((s) => s.settings.highContrast);
   const reduceMotion = useStore((s) => s.settings.reduceMotion);
   const uiScale = useStore((s) => s.settings.uiScale);
@@ -212,6 +213,18 @@ export default function App() {
           <div className="cv-browser-banner">
             <span>{t('banner.browser')}</span>
             <a href={DESKTOP_APP_URL} target="_blank" rel="noreferrer noopener">{t('banner.getApp')}</a>
+          </div>
+        )}
+        {foldersNotReopened.length > 0 && (
+          // The Mac App Store's sandbox opens a folder chosen before only
+          // through what was kept of it; when that fails, the person has to
+          // know before a backup or an export to it does.
+          <div className="cv-browser-banner" role="status" data-region="folders-not-reopened">
+            <span>{t('banner.foldersNotReopened', { count: foldersNotReopened.length, folders: foldersNotReopened.join(', ') })}</span>
+            <button type="button" className="cv-icon-btn" data-action="dismiss-folders-not-reopened" aria-label={t('status.dismiss')} title={t('status.dismiss')}
+              onClick={() => useStore.getState().dismissFoldersNotReopened()}>
+              ×
+            </button>
           </div>
         )}
         <ProjectScreen />

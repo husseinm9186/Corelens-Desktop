@@ -27,7 +27,7 @@ const project = {
 
 /** The stubbed backend's memory: the settings table, and what the next
  *  check finds (none | newer | refused | install-fails). */
-const backend = { stored: {}, found: "none", edition: undefined };
+const backend = { stored: {}, found: "none", edition: undefined, notReopened: undefined };
 
 const browser = await chromium.launch();
 let page = null;
@@ -40,9 +40,10 @@ const start = async () => {
     await page.close();
   }
   page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
-  await page.addInitScript(({ p, stored, found, edition }) => {
+  await page.addInitScript(({ p, stored, found, edition, notReopened }) => {
     window.__stored = { ...stored };
     window.__edition = edition;
+    window.__notReopened = notReopened;
     window.__found = found;
     window.__calls = [];
     let next = 1;
@@ -61,7 +62,7 @@ const start = async () => {
           if (args.value) window.__stored[args.key] = args.value; else delete window.__stored[args.key];
           return Promise.resolve();
         }
-        if (cmd === "app_info") return Promise.resolve({ version: "2.9.0", dataDir: "/nowhere", documentVersion: 1, ...(window.__edition ? { edition: window.__edition } : {}) });
+        if (cmd === "app_info") return Promise.resolve({ version: "2.9.0", dataDir: "/nowhere", documentVersion: 1, ...(window.__edition ? { edition: window.__edition } : {}), ...(window.__notReopened ? { folders_not_reopened: window.__notReopened } : {}) });
         if (cmd === "check_for_update") {
           if (window.__found === "refused") return Promise.reject("Could not reach github.com: connection refused");
           if (window.__found === "none") return Promise.resolve({ current: "2.9.0", available: null });
@@ -74,7 +75,7 @@ const start = async () => {
         return Promise.resolve([]);
       },
     };
-  }, { p: project, stored: backend.stored, found: backend.found, edition: backend.edition });
+  }, { p: project, stored: backend.stored, found: backend.found, edition: backend.edition, notReopened: backend.notReopened });
   page.on("pageerror", (e) => console.log("PAGE EXCEPTION:", String(e).slice(0, 300)));
   await page.goto(URL, { waitUntil: "networkidle" });
   await page.waitForTimeout(500);
@@ -222,6 +223,23 @@ await page.waitForTimeout(300);
 await page.locator(".cv-project-open").first().click();
 await page.waitForTimeout(700);
 check("and the top bar announces nothing", (await page.locator('[data-action="update-available"]').count()) === 0);
+check("with every kept folder opened again, nothing is said about folders", (await page.locator('[data-region="folders-not-reopened"]').count()) === 0);
+
+// A folder chosen before that the sandbox would not open again (a drive not
+// connected, a folder moved) is named on the start screen, where a person
+// can choose it again, not written to a log nobody reads.
+backend.notReopened = ["/Volumes/Invented Share/Backups"];
+await start();
+const lost = page.locator('[data-region="folders-not-reopened"]');
+check("a kept folder that could not be opened again is named on the start screen",
+  (await lost.count()) === 1 && (await lost.innerText()).includes("/Volumes/Invented Share/Backups"), (await lost.count()) ? await lost.innerText() : "none");
+check("with what to do about it", /choose it again/i.test(await lost.innerText()), await lost.innerText());
+await lost.locator('[data-action="dismiss-folders-not-reopened"]').click();
+await page.waitForTimeout(200);
+check("and it can be put away", (await lost.count()) === 0);
+backend.notReopened = ["/Volumes/Invented Share/Backups", "/Users/someone/Exports"];
+await start();
+check("two are counted as two", /2 folders/.test(await page.locator('[data-region="folders-not-reopened"]').innerText()), await page.locator('[data-region="folders-not-reopened"]').innerText());
 
 await browser.close();
 if (failures) {

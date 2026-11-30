@@ -546,6 +546,7 @@ pub fn app_info() -> CmdResult<serde_json::Value> {
         "schemaVersion": db::SCHEMA_VERSION,
         "documentVersion": db::DOCUMENT_VERSION,
         "edition": crate::edition::name(),
+        "foldersNotReopened": crate::folder_access::not_reopened(),
     }))
 }
 

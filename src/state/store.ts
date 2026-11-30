@@ -505,6 +505,11 @@ interface Store {
   /** Which build this is: the direct download, which checks for updates
    *  when asked, or the Mac App Store's, which the store updates. */
   edition: 'direct' | 'store';
+  /** Folders chosen before that the Mac App Store's sandbox would not open
+   *  again at this start (a drive not connected, a folder moved), to be
+   *  named on the start screen; empty once put away. */
+  foldersNotReopened: string[];
+  dismissFoldersNotReopened: () => void;
   /** Runtime-indexed icon library. Never persisted with the project — the
    *  project stores an iconRef plus an inlined copy instead. */
   iconLibrary: IconLibEntry[];
@@ -1748,6 +1753,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   update: UPDATE_IDLE,
   edition: 'direct',
+  foldersNotReopened: [],
   tracertRun: { busy: false, began: null, fromDevice: false, hops: null, complete: true, ran: null, problem: null, hadPrevious: false, changed: [] },
   collectionRun: { busy: false, live: [], finished: null },
   panelOpen: viewPref('panelOpen'),
@@ -5042,8 +5048,9 @@ export const useStore = create<Store>((set, get) => ({
     if (!isDesktop) return;
     // The App Store updates its own copy; a tick stored by an earlier
     // install of the direct download is not a reason to ask GitHub.
-    const edition = (await ipc.appInfo()).edition === 'store' ? 'store' : 'direct';
-    set({ edition });
+    const info = await ipc.appInfo();
+    const edition = info.edition === 'store' ? 'store' : 'direct';
+    set({ edition, foldersNotReopened: info.foldersNotReopened ?? [] });
     if (edition === 'store') return;
     const stored = await ipc.getSettings();
     if (stored.updateCheckOnStart !== '1') return;
@@ -5335,6 +5342,10 @@ export const useStore = create<Store>((set, get) => ({
 
   setStatusMessage(msg) {
     set({ statusMessage: msg });
+  },
+
+  dismissFoldersNotReopened() {
+    set({ foldersNotReopened: [] });
   },
 }));
 

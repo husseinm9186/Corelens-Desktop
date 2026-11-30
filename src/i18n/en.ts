@@ -909,6 +909,10 @@ export const en = {
   'empty.backups.desktopLine': 'A browser cannot open SSH or write files.',
   'banner.browser': 'Browser preview — projects stay in this browser; discovery, checks and backups need the installed app.',
   'banner.getApp': 'Get the desktop app',
+  'banner.foldersNotReopened': {
+    one: 'Corelens could not open a folder chosen before: {folders}. If it is on a drive that is not connected, connect it and restart Corelens; otherwise choose it again where it was chosen (a project\'s Settings, or the start screen\'s Settings for the company folder).',
+    other: 'Corelens could not open {count} folders chosen before: {folders}. If they are on a drive that is not connected, connect it and restart Corelens; otherwise choose them again where they were chosen (a project\'s Settings, or the start screen\'s Settings for the company folder).',
+  },
   // The lifecycle table.
   'report.crawlsCompared': 'The crawl of {after} ({afterDevices}) against the one of {before} ({beforeDevices}): the last two that ran to their end.',
   'report.crawlsLaterLeftOut': { one: '{count} later crawl was stopped or cut off before its end and is left out.', other: '{count} later crawls were stopped or cut off before their end and are left out.' },

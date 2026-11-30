@@ -223,9 +223,12 @@ fn main() {
     }
     // The Mac App Store's build: the folders picked before, opened again
     // for this run (the sandbox forgets them when the app quits).
-    for problem in folder_access::reopen_all(&conn, edition::STORE) {
-        eprintln!("a kept folder could not be opened again: {problem}");
+    let not_reopened = folder_access::reopen_all(&conn, edition::STORE);
+    for problem in &not_reopened {
+        eprintln!("a kept folder could not be opened again: {}: {}", problem.path, problem.why);
     }
+    // And said in the window, which is where a person reads it.
+    folder_access::remember_not_reopened(&not_reopened);
     // What the last process left unfinished is swept up in `setup`, once
     // this is known to be the only copy running: see `after_the_last_process`.
     let (engine, rx) = Engine::new(DEFAULT_MAX_CONCURRENCY);

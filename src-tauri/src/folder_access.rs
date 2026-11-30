@@ -64,17 +64,39 @@ pub fn keep(conn: &Connection, path: &str, store: bool) -> Result<bool, String> 
     Ok(true)
 }
 
+/// A kept folder the sandbox would not open again, and why.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NotReopened {
+    pub path: String,
+    pub why: String,
+}
+
+/// What this run could not open again, for the window to say: a windowed
+/// app's standard error is read by no one.
+static NOT_REOPENED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Keeps, for this run, the folders `reopen_all` could not open.
+pub fn remember_not_reopened(problems: &[NotReopened]) {
+    if let Ok(mut kept) = NOT_REOPENED.lock() {
+        *kept = problems.iter().map(|p| p.path.clone()).collect();
+    }
+}
+
+/// The folders this run could not open again; `app_info` hands them to the page.
+pub fn not_reopened() -> Vec<String> {
+    NOT_REOPENED.lock().map(|k| k.clone()).unwrap_or_default()
+}
+
 /// Opens every kept folder again, for this process's life, and refreshes a
-/// bookmark macOS says is stale. Returns a line for each that could not be
-/// opened; those are kept, in case the folder comes back (a drive plugged
-/// in again).
-pub fn reopen_all(conn: &Connection, store: bool) -> Vec<String> {
+/// bookmark macOS says is stale. Returns each that could not be opened;
+/// those are kept, in case the folder comes back (a drive plugged in again).
+pub fn reopen_all(conn: &Connection, store: bool) -> Vec<NotReopened> {
     if !store {
         return Vec::new();
     }
     let kept = match all(conn) {
         Ok(k) => k,
-        Err(e) => return vec![format!("could not read the kept folders: {e}")],
+        Err(e) => return vec![NotReopened { path: "the kept folders".into(), why: format!("could not be read: {e}") }],
     };
     let mut problems = Vec::new();
     for (path, bookmark) in kept {
@@ -86,7 +108,7 @@ pub fn reopen_all(conn: &Connection, store: bool) -> Vec<String> {
                 }
             }
             Ok(_) => {}
-            Err(e) => problems.push(format!("{path}: {e}")),
+            Err(e) => problems.push(NotReopened { path, why: e.to_string() }),
         }
     }
     problems
@@ -152,8 +174,19 @@ mod tests {
         put(&conn, "/Volumes/Share/Projects", b"not a bookmark", 1).unwrap();
         let problems = reopen_all(&conn, true);
         assert_eq!(problems.len(), 1);
-        assert!(problems[0].starts_with("/Volumes/Share/Projects: "), "{problems:?}");
+        assert_eq!(problems[0].path, "/Volumes/Share/Projects");
+        assert!(!problems[0].why.is_empty(), "{problems:?}");
         assert_eq!(all(&conn).unwrap().len(), 1);
         assert!(keep(&conn, "/tmp", true).is_err());
+    }
+
+    /// A windowed app's standard error is read by no one: what could not be
+    /// opened again is kept for the window to say, by folder.
+    #[test]
+    fn the_folders_not_opened_again_are_kept_for_the_window() {
+        remember_not_reopened(&[NotReopened { path: "/Volumes/Share/Projects".into(), why: "the drive is not connected".into() }]);
+        assert_eq!(not_reopened(), vec!["/Volumes/Share/Projects".to_string()]);
+        let info = crate::commands::app_info().unwrap();
+        assert_eq!(info["foldersNotReopened"], serde_json::json!(["/Volumes/Share/Projects"]));
     }
 }

@@ -185,7 +185,7 @@ pub async fn run_traceroute(raw_target: &str, timeout_ms: u64) -> Result<Tracero
     #[cfg(unix)]
     if crate::icmp_socket::PingMethod::here() == crate::icmp_socket::PingMethod::Socket {
         if let Ok(result) = crate::icmp_socket::trace(&target, timeout_ms).await {
-            return Ok(result);
+            return socket_trace_answer(result);
         }
     }
     let wait_secs = 2u32;
@@ -322,6 +322,19 @@ async fn run_bounded(mut cmd: Command, wall: Duration) -> std::io::Result<Bounde
     Ok(BoundedRun { stdout: taken(&out), stderr: taken(&err), complete })
 }
 
+/// What a trace sent from this program came to: its hops, or why there are
+/// none. It returns no hops only where it sent no probe: the name was not
+/// known (and it is finished), or the time went on asking for it (and it is
+/// not). The system's traceroute says "unknown host" of the first; passing
+/// an empty trace on would say that no hops came back.
+#[cfg(unix)]
+fn socket_trace_answer(result: TracerouteResult) -> Result<TracerouteResult, String> {
+    if !result.hops.is_empty() {
+        return Ok(result);
+    }
+    Err(if result.complete { "Host name could not be resolved" } else { "traceroute did not finish within the timeout" }.to_string())
+}
+
 /// Whether anything on the way answered. Hops of nothing but lost probes
 /// say no more about the path than no hops at all.
 pub fn answered(t: &TracerouteResult) -> bool {
@@ -331,6 +344,20 @@ pub fn answered(t: &TracerouteResult) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The trace this program sends returns no hops only where it sent
+    /// nothing; "No hops came back" would be said of a name nobody knows.
+    #[cfg(unix)]
+    #[test]
+    fn a_trace_that_sent_nothing_says_why() {
+        let none = |complete| TracerouteResult { target: "core.example".into(), hops: Vec::new(), complete };
+        assert_eq!(socket_trace_answer(none(true)).unwrap_err(), "Host name could not be resolved");
+        assert_eq!(socket_trace_answer(none(false)).unwrap_err(), "traceroute did not finish within the timeout");
+        // Hops, even silent ones and even cut short, are the answer.
+        let silent = TracerouteResult { target: "192.0.2.9".into(), hops: vec![TracerouteHop { hop: 1, probes: vec![TracerouteProbe { host: None, rtt_ms: None }; 3] }], complete: false };
+        let kept = socket_trace_answer(silent).expect("hops are an answer");
+        assert!(kept.hops.len() == 1 && !kept.complete, "{kept:?}");
+    }
 
     #[test]
     fn a_trace_where_nothing_answered_is_not_counted_as_read() {

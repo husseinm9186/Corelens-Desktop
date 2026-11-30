@@ -231,6 +231,27 @@ async fn address_of(target: &crate::validate::Target) -> Option<IpAddr> {
     }
 }
 
+/// What looking a target's address up came to, in the time it was given.
+#[cfg(unix)]
+enum Looked {
+    Address(IpAddr),
+    Unknown,
+    TimedOut,
+}
+
+/// The address `lookup` finds, or that it found none by `deadline`. Where
+/// no name server answers, the system's resolver keeps its caller for tens
+/// of seconds, which no check's timeout allows: the program this replaces
+/// was stopped at its timeout, the lookup with it.
+#[cfg(unix)]
+async fn looked_up(lookup: impl std::future::Future<Output = Option<IpAddr>>, deadline: tokio::time::Instant) -> Looked {
+    match tokio::time::timeout_at(deadline, lookup).await {
+        Err(_) => Looked::TimedOut,
+        Ok(None) => Looked::Unknown,
+        Ok(Some(ip)) => Looked::Address(ip),
+    }
+}
+
 /// An unprivileged ICMP socket for this address's family, under tokio's
 /// datagram type: it reads and writes whole datagrams with their address,
 /// which is all an ICMP socket needs.
@@ -264,19 +285,28 @@ async fn listen(socket: &tokio::net::UdpSocket, ip: IpAddr, id: u16, seq: u16, t
 /// One echo to the target, answered within `timeout_ms` or not.
 #[cfg(unix)]
 pub async fn ping(target: &crate::validate::Target, timeout_ms: u64) -> Result<PingParse, Refused> {
+    ping_at(address_of(target), timeout_ms).await
+}
+
+/// [`ping`], to the address `lookup` finds: each of finding it and waiting
+/// for the answer has `timeout_ms`.
+#[cfg(unix)]
+async fn ping_at(lookup: impl std::future::Future<Output = Option<IpAddr>>, timeout_ms: u64) -> Result<PingParse, Refused> {
     use std::net::SocketAddr;
     use std::time::{Duration, Instant};
 
-    let Some(ip) = address_of(target).await else {
-        return Ok(PingParse { outcome: Outcome::DnsFailure, rtt_ms: None, summary: "Host name could not be resolved".into() });
+    let ip = match looked_up(lookup, tokio::time::Instant::now() + Duration::from_millis(timeout_ms.max(1))).await {
+        Looked::Address(ip) => ip,
+        Looked::Unknown => return Ok(PingParse { outcome: Outcome::DnsFailure, rtt_ms: None, summary: "Host name could not be resolved".into() }),
+        // In the words of the DNS check, which is cut off the same way.
+        Looked::TimedOut => return Ok(PingParse { outcome: Outcome::Timeout, rtt_ms: None, summary: "DNS lookup timed out".into() }),
     };
     let socket = open(ip)?;
     let (id, seq, token) = fresh();
     let packet = echo_request(ip.is_ipv6(), id, seq, &token);
     let sent = Instant::now();
     if let Err(e) = socket.send_to(&packet, SocketAddr::new(ip, 0)).await {
-        let unreachable = matches!(e.raw_os_error(), Some(libc_codes::EHOSTUNREACH) | Some(libc_codes::ENETUNREACH));
-        return Ok(if unreachable {
+        return Ok(if no_way_there(&e) {
             PingParse { outcome: Outcome::Unreachable, rtt_ms: None, summary: format!("Destination unreachable ({e})") }
         } else {
             PingParse { outcome: Outcome::OsError, rtt_ms: None, summary: format!("Could not send the ping: {e}") }
@@ -329,18 +359,27 @@ const TRACE_MAX_HOPS: u32 = 30;
 /// does not, which is why Linux keeps its traceroute program.
 #[cfg(unix)]
 pub async fn trace(target: &crate::validate::Target, timeout_ms: u64) -> Result<crate::traceroute::TracerouteResult, Refused> {
+    trace_at(target.as_str(), address_of(target), timeout_ms).await
+}
+
+/// [`trace`], to the address `lookup` finds for `name`, all of it within
+/// `timeout_ms`. No hops are returned only where no probe was sent: the
+/// name is not known (finished), or the time went on asking (not finished).
+#[cfg(unix)]
+async fn trace_at(name: String, lookup: impl std::future::Future<Output = Option<IpAddr>>, timeout_ms: u64) -> Result<crate::traceroute::TracerouteResult, Refused> {
     use socket2::SockRef;
     use std::net::SocketAddr;
     use std::time::{Duration, Instant};
 
-    let name = target.as_str();
-    let Some(ip) = address_of(target).await else {
-        return Ok(crate::traceroute::TracerouteResult { target: name, hops: Vec::new(), complete: true });
+    let end = tokio::time::Instant::now() + Duration::from_millis(timeout_ms.max(1));
+    let ip = match looked_up(lookup, end).await {
+        Looked::Address(ip) => ip,
+        Looked::Unknown => return Ok(crate::traceroute::TracerouteResult { target: name, hops: Vec::new(), complete: true }),
+        Looked::TimedOut => return Ok(crate::traceroute::TracerouteResult { target: name, hops: Vec::new(), complete: false }),
     };
     let socket = open(ip)?;
     let (id, first, token) = fresh();
     let mut seq = first;
-    let end = tokio::time::Instant::now() + Duration::from_millis(timeout_ms.max(1));
     let mut hops = Vec::new();
     for ttl in 1..=TRACE_MAX_HOPS {
         let set = if ip.is_ipv6() { SockRef::from(&socket).set_unicast_hops_v6(ttl) } else { socket.set_ttl(ttl) };
@@ -354,17 +393,17 @@ pub async fn trace(target: &crate::validate::Target, timeout_ms: u64) -> Result<
             seq = seq.wrapping_add(1);
             let packet = echo_request(ip.is_ipv6(), id, seq, &token);
             let sent = Instant::now();
-            // A send with no way on is a lost probe; any other refusal of
-            // the socket, the sandbox's included, ends the trace so the
-            // caller can say so or try the program, rather than report
-            // thirty hops of silence.
+            // A send with no way on, or to an address that is down, is a
+            // lost probe; any other refusal of the socket, the sandbox's
+            // included, ends the trace so the caller can say so or try the
+            // program, rather than report thirty hops of silence.
             let heard = match socket.send_to(&packet, SocketAddr::new(ip, 0)).await {
-                Err(e) if matches!(e.raw_os_error(), Some(libc_codes::EHOSTUNREACH) | Some(libc_codes::ENETUNREACH)) => None,
+                Err(e) if no_way_there(&e) => None,
                 Err(e) => return Err(Refused(e)),
                 Ok(_) => {
                     let deadline = (tokio::time::Instant::now() + Duration::from_millis(TRACE_WAIT_MS)).min(end);
                     match listen(&socket, ip, id, seq, &token, sent, deadline).await {
-                        Err(e) if matches!(e.raw_os_error(), Some(libc_codes::EHOSTUNREACH) | Some(libc_codes::ENETUNREACH)) => None,
+                        Err(e) if no_way_there(&e) => None,
                         read => read.map_err(Refused)?,
                     }
                 }
@@ -380,10 +419,22 @@ pub async fn trace(target: &crate::validate::Target, timeout_ms: u64) -> Result<
     Ok(crate::traceroute::TracerouteResult { target: name, hops, complete: true })
 }
 
-/// The two errors a send can give that mean "no way there", by number, so
-/// this needs no binding to the C library for two constants.
+/// Whether a send's or a read's error is news of the address (no route to
+/// it, its network out of reach, or, on its own subnet, nothing answering
+/// for it) and not the socket being refused.
+#[cfg(unix)]
+fn no_way_there(e: &std::io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(libc_codes::EHOSTUNREACH | libc_codes::ENETUNREACH | libc_codes::EHOSTDOWN))
+}
+
+/// The three errors a send can give that mean "no way there", by number, so
+/// this needs no binding to the C library for three constants.
 #[cfg(unix)]
 mod libc_codes {
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "dragonfly"))]
+    pub const EHOSTDOWN: i32 = 64;
+    #[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "dragonfly")))]
+    pub const EHOSTDOWN: i32 = 112;
     #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "dragonfly"))]
     pub const EHOSTUNREACH: i32 = 65;
     #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "dragonfly"))]
@@ -595,6 +646,51 @@ mod tests {
         assert_eq!(hop.probes[0], TracerouteProbe { host: Some("198.51.100.1".into()), rtt_ms: Some(4.5) });
         assert_eq!(hop.probes[1], TracerouteProbe { host: None, rtt_ms: None });
         assert_eq!(hop.probes[2], TracerouteProbe { host: Some("192.0.2.7".into()), rtt_ms: Some(6.0) });
+    }
+
+    /// "Host is down" is what a Mac answers a send to an address on its own
+    /// subnet that nothing holds. It is news of the address, like "no route
+    /// to host", and not the socket being refused.
+    #[cfg(unix)]
+    #[test]
+    fn an_address_that_is_down_or_out_of_reach_is_no_way_there_and_not_a_refusal() {
+        for code in [libc_codes::EHOSTUNREACH, libc_codes::ENETUNREACH, libc_codes::EHOSTDOWN] {
+            assert!(no_way_there(&std::io::Error::from_raw_os_error(code)), "{code}");
+        }
+        // The numbers are each platform's own: the system says what they mean.
+        let said = |code| std::io::Error::from_raw_os_error(code).to_string().to_lowercase();
+        assert!(said(libc_codes::EHOSTDOWN).contains("host is down"), "{}", said(libc_codes::EHOSTDOWN));
+        assert!(said(libc_codes::EHOSTUNREACH).contains("no route to host"), "{}", said(libc_codes::EHOSTUNREACH));
+        assert!(said(libc_codes::ENETUNREACH).contains("network is unreachable"), "{}", said(libc_codes::ENETUNREACH));
+        // What a sandbox answers is a refusal, and so is anything else.
+        assert!(!no_way_there(&std::io::Error::from(std::io::ErrorKind::PermissionDenied)));
+        assert!(!no_way_there(&std::io::Error::other("something else")));
+    }
+
+    /// A resolver that never answers keeps neither a ping nor a trace past
+    /// its timeout: no name server answering is an ordinary day on a
+    /// management network.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_name_lookup_that_never_answers_ends_at_the_timeout() {
+        let never = || std::future::pending::<Option<IpAddr>>();
+        let started = std::time::Instant::now();
+        let p = ping_at(never(), 200).await.expect("no socket is opened before the address is known");
+        assert_eq!(p.outcome, Outcome::Timeout, "{}", p.summary);
+        assert_eq!(p.summary, "DNS lookup timed out");
+        let t = trace_at("core.example".into(), never(), 200).await.expect("no socket is opened before the address is known");
+        assert!(t.hops.is_empty() && !t.complete, "{t:?}");
+        assert!(started.elapsed() < std::time::Duration::from_millis(2_000), "{:?}", started.elapsed());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_name_nobody_knows_is_said_so() {
+        let p = ping_at(async { None }, 200).await.expect("no socket is opened before the address is known");
+        assert_eq!(p.outcome, Outcome::DnsFailure, "{}", p.summary);
+        // Finished, with nothing sent: `traceroute::socket_trace_answer` says why.
+        let t = trace_at("core.example".into(), async { None }, 200).await.expect("no socket is opened before the address is known");
+        assert!(t.hops.is_empty() && t.complete, "{t:?}");
     }
 
     /// Loopback is one hop away and answers it.

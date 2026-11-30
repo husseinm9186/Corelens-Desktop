@@ -59,7 +59,10 @@ zeroize = "1"
 # client gets its TLS from the same reqwest the collectors use, named here so
 # that does not depend on feature unification happening to hold.
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["system-proxy", "zip"], optional = true }
-reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+# `system-proxy` so the vendors' APIs go through the proxy the system is set
+# to in every edition: the updater plugin turned it on for the direct
+# download, and the Mac App Store edition is built without that plugin.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "system-proxy"] }
 
 [features]
 default = ["custom-protocol", "updater"]

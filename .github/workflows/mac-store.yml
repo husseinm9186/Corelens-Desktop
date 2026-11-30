@@ -28,6 +28,7 @@ jobs:
   package:
     name: Mac App Store package
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 

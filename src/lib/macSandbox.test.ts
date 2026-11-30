@@ -115,6 +115,13 @@ describe("the store build's own configuration", () => {
     expect(overlay.bundle.category).toBe('DeveloperTool');
   });
 
+  it("reaches the vendors' APIs through the system's proxy, as the direct download does", () => {
+    // The updater plugin turned reqwest's system-proxy on for the direct
+    // download; the store's build has no updater, so it is asked for by name.
+    const line = read('src-tauri/Cargo.toml').match(/^reqwest = .*$/m)?.[0] ?? '';
+    expect(line).toContain('"system-proxy"');
+  });
+
   it('says it tracks no one and collects nothing', () => {
     const manifest = read('src-tauri/macos/PrivacyInfo.xcprivacy');
     expect(manifest).toMatch(/<key>NSPrivacyTracking<\/key>\s*<false\/>/);
@@ -136,6 +143,13 @@ describe("the store build's own configuration", () => {
 describe('the Mac App Store package', () => {
   const wf = read('.github/workflows/mac-store.yml');
   const step = (name: string) => wf.split(`- name: ${name}`)[1]?.split('- name:')[0] ?? '';
+
+  it('gives up within the hour, as the sandbox run does', () => {
+    // A macOS runner left waiting is billed for six hours otherwise.
+    for (const w of [wf, read('.github/workflows/mac-sandbox.yml')]) {
+      expect(w).toMatch(/runs-on: macos-latest\n\s+timeout-minutes: 60\n/);
+    }
+  });
 
   it('is made only when someone asks for it', () => {
     expect(wf).toMatch(/on:\s*\n\s*workflow_dispatch:/);

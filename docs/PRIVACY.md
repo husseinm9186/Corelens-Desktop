@@ -62,6 +62,6 @@ If this policy changes, the new version is published here with its date.
 ## Contact
 
 Questions about this policy: open an issue on the project's repository,
-https://github.com/husseinm9186/Corelens-Desktop/issues.
+https://github.com/Ritaj-LLC/corelens-desktop-public/issues.
 
 *Last updated 29 November 2026.*

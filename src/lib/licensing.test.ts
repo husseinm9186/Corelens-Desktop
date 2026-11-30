@@ -72,7 +72,30 @@ describe('what Corelens says its own licence is', () => {
       expect(read(f), f).not.toContain('™');
     }
     // The sentence wraps in the file, so match it the way it is written.
-    expect(read('LICENSE').replace(/\s+/g, ' ')).toContain('is not claimed as a trademark');
+    expect(read('LICENSE').replace(/\s+/g, ' ')).toContain('"Corelens Desktop" and "Corelens" are used here as the name of this program and are not claimed as a trademark');
+  });
+
+  it('promises nothing about the source being published', () => {
+    // The source is not offered to the public; what is reserved stays reserved
+    // either way.
+    for (const f of ['LICENSE', 'README.md']) {
+      expect(read(f).replace(/\s+/g, ' '), f).not.toMatch(/source (code )?is published/i);
+    }
+  });
+
+  it('sends a reader to the public page, not to the source', () => {
+    // The product page, the privacy policy's contact and support live in a
+    // repository of their own, which stays public whatever happens to this one.
+    const page = 'https://github.com/Ritaj-LLC/corelens-desktop-public';
+    expect(read('LICENSE').split('\n')[3]).toBe(page);
+    expect(read('docs/PRIVACY.md')).toContain(`${page}/issues`);
+    expect(read('src/components/TopBar.tsx')).toContain(`href="${page}"`);
+    expect(read('src/components/EmptyState.tsx')).toContain(`DESKTOP_APP_URL = '${page}'`);
+    expect(JSON.parse(read('package.json')).homepage).toBe(page);
+    expect(JSON.parse(read('src-tauri/tauri.conf.json')).bundle.homepage).toBe(page);
+    for (const f of ['LICENSE', 'docs/PRIVACY.md', 'src/components/TopBar.tsx', 'src/components/EmptyState.tsx']) {
+      expect(read(f), f).not.toContain('husseinm9186');
+    }
   });
 
   it('says the same thing in every manifest', () => {

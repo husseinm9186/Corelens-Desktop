@@ -8,7 +8,7 @@
     "url": "https://github.com/husseinm9186/Corelens-Desktop"
   },
   "license": "LicenseRef-Ritaj-Free-Proprietary",
-  "homepage": "https://github.com/husseinm9186/Corelens-Desktop",
+  "homepage": "https://github.com/Ritaj-LLC/corelens-desktop-public",
   "type": "module",
   "scripts": {
     "dev": "vite",

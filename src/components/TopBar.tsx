@@ -1190,8 +1190,8 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         <h3>Publisher</h3>
         <p>
           Ritaj LLC ·{' '}
-          <a href="https://github.com/husseinm9186/Corelens-Desktop" target="_blank" rel="noreferrer noopener" onClick={openOutside}>
-            github.com/husseinm9186/Corelens-Desktop
+          <a href="https://github.com/Ritaj-LLC/corelens-desktop-public" target="_blank" rel="noreferrer noopener" onClick={openOutside}>
+            github.com/Ritaj-LLC/corelens-desktop-public
           </a>
         </p>
         <h3>Licence</h3>

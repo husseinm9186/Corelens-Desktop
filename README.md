@@ -748,10 +748,8 @@ engineers, link to it publicly. Two conditions: unchanged, with its licence and
 a fee.
 
 **What is reserved** — selling it, modifying it, building derivative works from
-it, rebranding it, or reverse engineering it, without written permission. The
-source is published so that anyone pointing this at a network can read exactly
-what it does; being able to read it is not permission to reuse it. If you want
-to do any of those things, ask.
+it, rebranding it, or reverse engineering it, without written permission. If you
+want to do any of those things, ask.
 
 Copyright © 2026 Ritaj LLC. All rights reserved. The full terms are in
 [`LICENSE`](LICENSE). "Corelens" is the name of this program and is not claimed

@@ -9,6 +9,7 @@
 //     npm run dev
 //     node e2e/menus.mjs
 import { chromium } from "playwright";
+import { walkKeyboard, stayedInside } from "./kept-keyboard.mjs";
 
 const URL = process.env.CV_URL ?? "http://localhost:5173/";
 const NOW = 1756000000000;
@@ -224,6 +225,12 @@ await close();
 await page.locator("details.cv-more > summary").click();
 await page.locator("details.cv-more button", { hasText: "About" }).click();
 await expectInside("the About dialog", ".cv-modal");
+{
+  const walked = await walkKeyboard(page, ".cv-modal");
+  check("Tab and Shift+Tab stay inside About while it is open", stayedInside(walked), JSON.stringify(walked));
+  const about = await page.locator(".cv-modal").innerText();
+  check("About in the direct download names its one request, the check for a newer release", /check for a newer release/.test(about) && !/App Store keeps this copy/.test(about), about.slice(-700));
+}
 // A link in the application opens in the system's browser, through the
 // one command there is for that. As a plain link it asked for a new window,
 // which the application refuses, and nothing happened.

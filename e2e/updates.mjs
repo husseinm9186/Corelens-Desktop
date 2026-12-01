@@ -159,6 +159,8 @@ await page.waitForTimeout(400);
 check("installing sends the install", (await sent("install_update")) === 1);
 check("and a download whose signature fails says it was not installed",
   /was not installed/.test(await updates.locator('[data-hint="updates"]').innerText()), await updates.locator('[data-hint="updates"]').innerText());
+check("an install that failed is said to be that, not a check that failed",
+  /^Could not install: /.test(await updates.locator('[data-hint="updates"]').innerText()) && !/Could not check/.test(await updates.locator('[data-hint="updates"]').innerText()), await updates.locator('[data-hint="updates"]').innerText());
 
 // ------------------------------------------------- installing: the download runs
 await setFound("newer");
@@ -224,6 +226,17 @@ await page.locator(".cv-project-open").first().click();
 await page.waitForTimeout(700);
 check("and the top bar announces nothing", (await page.locator('[data-action="update-available"]').count()) === 0);
 check("with every kept folder opened again, nothing is said about folders", (await page.locator('[data-region="folders-not-reopened"]').count()) === 0);
+// About says what this copy does, not what the other one does.
+await page.locator("details.cv-more > summary").click();
+await page.locator("details.cv-more button", { hasText: "About" }).click();
+await page.waitForTimeout(400);
+{
+  const about = await page.locator(".cv-modal").innerText();
+  check("About in the App Store edition says the App Store keeps it up to date and it never checks itself",
+    /App Store keeps this copy up to date/.test(about) && /never checks for updates/.test(about) && !/check for a newer release/.test(about), about.slice(-700));
+  check("and it is still free to pass on", /Corelens is free\./.test(about) && /Pass it on\./.test(about));
+}
+await page.keyboard.press("Escape");
 
 // A folder chosen before that the sandbox would not open again (a drive not
 // connected, a folder moved) is named on the start screen, where a person

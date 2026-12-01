@@ -37,6 +37,7 @@ import { asBuiltCsv, asBuiltWorkbook, ipamCsv, portsCsv, probeResultsCsv, vlansC
 import { t } from '../i18n';
 import type { ProjectPage } from '../state/store';
 import { artworkSummary, vendorSafeDocument, vendorSafeNodes } from '../lib/thirdPartyArt';
+import { keepKeyboardIn } from '../lib/keptKeyboard';
 
 /** The one health strip's order: what is wrong first is read first. */
 const STRIP: HealthStatus[] = ['healthy', 'warning', 'down', 'unknown'];
@@ -1175,14 +1176,17 @@ function Clock() {
 }
 
 function AboutDialog({ onClose }: { onClose: () => void }) {
-  const [info, setInfo] = useState<{ version: string; dataDir: string } | null>(null);
+  const [info, setInfo] = useState<{ version: string; dataDir: string; edition?: 'direct' | 'store' } | null>(null);
   useEffect(() => {
     void ipc.appInfo().then(setInfo);
   }, []);
+  // The Mac App Store's copy has no update check of its own: the store
+  // keeps it up to date.
+  const fromStore = info?.edition === 'store';
 
   return (
     <div className="cv-modal-backdrop" onClick={onClose} role="presentation">
-      <div className="cv-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="About Corelens Desktop">
+      <div ref={keepKeyboardIn} className="cv-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="About Corelens Desktop">
         <h2>About Corelens Desktop</h2>
         <p className="cv-mono cv-help">
           Version {info?.version ?? '…'} · built {__BUILT_ON__}
@@ -1220,10 +1224,10 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         <h3>Privacy</h3>
         <p>
           Diagrams, notes, probe configuration and results stay on this machine. Corelens has no
-          account, no cloud sync and no telemetry. It never contacts a server of its own. The one
-          request it can make that you did not point at your own network is a check for a newer
-          release on GitHub, and only when you press the button under Settings or switch
-          on the automatic check there, which is off until you do.
+          account, no cloud sync and no telemetry. It never contacts a server of its own.{' '}
+          {fromStore
+            ? 'It makes no request that you did not point at your own network: the App Store keeps this copy up to date, and Corelens itself never checks for updates.'
+            : 'The one request it can make that you did not point at your own network is a check for a newer release on GitHub, and only when you press the button under Settings or switch on the automatic check there, which is off until you do.'}
         </p>
         <h3>What a green link actually means</h3>
         <p>

@@ -118,6 +118,12 @@ export function CommandPalette({
             } else if (e.key === 'Escape') {
               e.preventDefault();
               onClose();
+            } else if (e.key === 'Tab') {
+              // The field is all there is to stop at: Tab stays in it,
+              // where it used to walk into the fields behind the palette,
+              // which then took what was typed. Only Tab is held: the
+              // focus is not pulled back from wherever a click puts it.
+              e.preventDefault();
             }
             e.stopPropagation();
           }}

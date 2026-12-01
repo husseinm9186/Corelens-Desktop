@@ -2,9 +2,12 @@
 //!
 //! The store's copy is built with the `store` feature and without
 //! `updater`: it has no update check, because the store updates it, and it
-//! cannot start the converters a stencil import uses (LibreOffice,
-//! libvisio's tools), because the sandbox does not let it start programs
-//! that are not its own.
+//! does not use the converters a stencil import uses, because the sandbox
+//! stops them working. Tried in the sandbox on a Mac: LibreOffice from
+//! /Applications starts, but a conversion fails with nothing written, its
+//! single-instance pipe and its reads of the folders above the files being
+//! refused; Homebrew's programs, libvisio's tools among them, are refused
+//! at the start.
 
 /// True in the Mac App Store's build.
 pub const STORE: bool = cfg!(feature = "store");

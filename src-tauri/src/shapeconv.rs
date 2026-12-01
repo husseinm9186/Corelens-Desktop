@@ -490,7 +490,7 @@ pub fn visio_tool_for(ext: &str) -> Option<&'static str> {
 
 /// Whether the libvisio CLIs are installed.
 pub fn libvisio_available() -> bool {
-    // The store's sandbox would start it and kill it on launch.
+    // The store's sandbox refuses to start Homebrew's programs at all.
     if crate::edition::STORE {
         return false;
     }

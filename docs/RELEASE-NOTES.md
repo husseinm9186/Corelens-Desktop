@@ -2,6 +2,42 @@
 
 Newest first.
 
+## 2.22.14 — 2026-12-01
+
+Updates come from Ritaj LLC's update site, and fixes for Windows and the Mac.
+
+**Changed**
+- **Updates come from `updates.ritajit.com`.** *Check for updates* asks
+  Ritaj LLC's update site for the newest release, and an update is
+  downloaded from the Releases page of `Ritaj-LLC/corelens-desktop-installers`
+  on GitHub. The check is still off until you turn it on, still one request,
+  and an update is still installed only if its signature matches. This
+  version is also published where older copies look, so 2.22.13 and earlier
+  are offered it and then ask the new address.
+- A failed check names the address it could not reach, and a failed install
+  says it could not install, not that it could not check.
+- The licence, the privacy policy, About and the homepages send you to the
+  public page under Ritaj LLC, github.com/Ritaj-LLC/corelens-desktop-public.
+
+**Fixed**
+- **Windows and Mac: an installed LibreOffice or libvisio was reported
+  missing**, so EMF, WMF and Visio stencils were skipped. They are now looked
+  for where they are installed, not only on the PATH an app is given, and
+  one installed while Corelens runs is found on the next import. What to
+  install is said for your system. Tested on Linux and in the build's tests;
+  not yet by hand on Windows or a Mac.
+- **A dialog keeps the keyboard.** Tab and Shift+Tab go round what is in it
+  and no longer reach the fields behind it.
+- **FortiGate backups:** the SNMP community, which FortiOS writes as the
+  name of its entry, is removed, and so are seven more of its key words
+  (SNMPv3 passwords, manual IPsec keys, OSPF and key-chain keys).
+- **Mac:** a ping or trace to an address on the Mac's own subnet that
+  nothing holds reports it as down instead of failing to send, and a name
+  lookup gives up at the check's own timeout.
+- **Mac App Store edition:** the system's proxy is used for the vendors'
+  APIs, a folder the sandbox will not reopen is named on the start screen
+  with what to do, and About says the App Store keeps it up to date.
+
 ## 2.22.13 — 2026-11-29
 
 The first steps towards a Mac App Store edition, and the publisher's name.

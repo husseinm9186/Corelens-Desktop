@@ -673,17 +673,33 @@ jobs:
   # The GitHub Release for this version, if there is none yet.
   #
   # Runs on main only, after every installer has been built and the Windows
-  # one has installed and collected on a clean runner. A version that
-  # already has a release is left alone, so a push that changes only
+  # one has installed and collected on a clean runner. A version that is
+  # already published everywhere is left alone, so a push that changes only
   # documentation publishes nothing; a push that bumps the version
-  # publishes once. The release is what the app's "Check for updates"
-  # reads: `latest.json`, written by scripts/release-manifest.mjs from the
-  # artifacts and the version's section of docs/RELEASE-NOTES.md, names the
-  # installer per platform and the signature the app verifies before it
-  # installs anything. The tag is made here, by the release, which is why
-  # nothing in this workflow triggers on tags.
+  # publishes once.
+  #
+  # Where a release goes, in this order:
+  #   1. The installers, their signatures and SHA256SUMS.txt, as a release
+  #      of Ritaj LLC's public Ritaj-LLC/corelens-desktop-installers.
+  #   2. `latest.json` into Ritaj-LLC/updates, served by GitHub Pages as
+  #      https://updates.ritajit.com/corelens-desktop/latest.json, which is
+  #      what the app's "Check for updates" reads. It names, per platform,
+  #      the installer in step 1 and the signature the app verifies before
+  #      it installs anything. Written after step 1, so it never names a
+  #      file that is not there yet.
+  #   3. The same files as a release of this repository, which is where
+  #      copies installed before the update site existed still look. They
+  #      are offered this version, and once it is installed they ask the
+  #      update site.
+  # Each step is skipped when it is done already, so a re-run finishes what
+  # a failed one left. Steps 1 and 2 write to another organisation's
+  # repositories, which this workflow's own token cannot do:
+  # RELEASE_PUBLISH_TOKEN can (contents, read and write, on those two only).
+  # Without it nothing is published: an app that asks an address with
+  # nothing behind it is worse than no release. The tag is made by the
+  # release, which is why nothing in this workflow triggers on tags.
   release:
-    name: release (GitHub Release and latest.json)
+    name: release (installers, update site, latest.json)
     needs: [bundle, bundle-macos, install-check-windows]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -696,28 +712,45 @@ jobs:
         with:
           node-version: 22
 
-      - name: The version, and whether it is released already
+      - name: The version, and where it is published already
         id: ver
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p "require('./package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          installers=false; site=false; bridge=false
+          gh release view "v$version" --repo Ritaj-LLC/corelens-desktop-installers >/dev/null 2>&1 && installers=true
+          gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && bridge=true
+          published=$(curl -fsSL https://raw.githubusercontent.com/Ritaj-LLC/updates/main/corelens-desktop/latest.json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).version)}catch{console.log("")}})')
+          [ "$published" = "$version" ] && site=true
+          echo "installers=$installers" >> "$GITHUB_OUTPUT"
+          echo "bridge=$bridge" >> "$GITHUB_OUTPUT"
+          if $installers && $site && $bridge; then
             echo "::notice title=Release::v$version is already published; nothing to do"
-            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "todo=false" >> "$GITHUB_OUTPUT"
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "v$version: installers published $installers, update site $site, this repository $bridge"
+            echo "todo=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: The token that can publish to Ritaj LLC
+        if: steps.ver.outputs.todo == 'true'
+        env:
+          PUBLISH: ${{ secrets.RELEASE_PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$PUBLISH" ]; then echo "::error title=Release::RELEASE_PUBLISH_TOKEN is not set, so nothing is published"
+            exit 1
           fi
 
       - uses: actions/download-artifact@v8
-        if: steps.ver.outputs.exists == 'false'
+        if: steps.ver.outputs.todo == 'true'
         with:
           name: corelens-windows-v${{ steps.ver.outputs.version }}
           path: dl/windows
 
       - uses: actions/download-artifact@v8
-        if: steps.ver.outputs.exists == 'false'
+        if: steps.ver.outputs.todo == 'true'
         with:
           name: corelens-macos-v${{ steps.ver.outputs.version }}
           path: dl/macos
@@ -725,19 +758,51 @@ jobs:
       # Fails, and so publishes nothing, when an installer or its signature
       # is missing — a release the app cannot verify is worse than none.
       - name: Write latest.json and the notes
-        if: steps.ver.outputs.exists == 'false'
+        if: steps.ver.outputs.todo == 'true'
         run: |
           mkdir -p release
           node scripts/release-manifest.mjs \
             --version "${{ steps.ver.outputs.version }}" \
             --artifacts dl \
-            --repo "$GITHUB_REPOSITORY" \
+            --repo Ritaj-LLC/corelens-desktop-installers \
             --out release > release/files.txt 2> release/log.txt || { cat release/log.txt; exit 1; }
           cat release/log.txt
           echo "attaching:"; cat release/files.txt
 
-      - name: Publish the release
-        if: steps.ver.outputs.exists == 'false'
+      - name: Publish the installers on Ritaj LLC's installers repository
+        if: steps.ver.outputs.todo == 'true' && steps.ver.outputs.installers == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PUBLISH_TOKEN }}
+        run: |
+          mapfile -t files < <(grep -v '/latest\.json$' release/files.txt)
+          gh release create "v${{ steps.ver.outputs.version }}" \
+            --repo Ritaj-LLC/corelens-desktop-installers \
+            --title "Corelens Desktop ${{ steps.ver.outputs.version }}" \
+            --notes-file release/notes.md \
+            "${files[@]}"
+          echo "::notice title=Release::v${{ steps.ver.outputs.version }} on Ritaj-LLC/corelens-desktop-installers with ${#files[@]} files"
+
+      - name: Put latest.json on the update site
+        if: steps.ver.outputs.todo == 'true'
+        env:
+          PUBLISH: ${{ secrets.RELEASE_PUBLISH_TOKEN }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${PUBLISH}@github.com/Ritaj-LLC/updates.git" site
+          mkdir -p site/corelens-desktop
+          cp release/latest.json site/corelens-desktop/latest.json
+          git -C site add corelens-desktop/latest.json
+          if git -C site diff --cached --quiet; then
+            echo "corelens-desktop/latest.json already says ${{ steps.ver.outputs.version }}"
+          else
+            git -C site -c user.name="github-actions[bot]" \
+              -c user.email="41898283+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Corelens Desktop ${{ steps.ver.outputs.version }}"
+            git -C site push
+            echo "::notice title=Release::https://updates.ritajit.com/corelens-desktop/latest.json now says ${{ steps.ver.outputs.version }}"
+          fi
+
+      - name: Publish the release on this repository, for copies installed before the update site
+        if: steps.ver.outputs.todo == 'true' && steps.ver.outputs.bridge == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -32,17 +32,20 @@ Corelens talks to the network only to do something you set up:
 - **Meraki.** If you enter a Meraki Dashboard API key, the application reads
   your organisation from Meraki's Dashboard API with it. Nothing is written
   there. What comes back stays on your computer.
-- **Update check (direct download only).** The copy downloaded from GitHub
-  can check GitHub for a newer release when you press *Check for updates*,
-  or at start if you turn that on (it is off until you do). That one request
-  carries your computer's address and the updater's name, and nothing about
-  you or your work. The Mac App Store edition has no update check; the App
+- **Update check (direct download only).** The copy not from the App Store
+  can ask `updates.ritajit.com`, Ritaj LLC's update site, for a newer
+  release when you press *Check for updates*, or at start if you turn that
+  on (it is off until you do). That one request carries your computer's
+  address and the updater's name, and nothing about you or your work. The
+  site is served by GitHub Pages, which gives Ritaj LLC no record of who
+  asked. An update you choose to install is downloaded from GitHub. The Mac App Store edition has no update check; the App
   Store updates it.
 - **A shared folder.** If you choose a company folder to keep projects in,
   the application writes your projects there. Who can read that folder is up
   to you and your organisation.
 
-None of these goes to Ritaj LLC.
+None of these goes to Ritaj LLC, apart from the update check above, of
+which it receives no record.
 
 ## Local network permission on a Mac
 

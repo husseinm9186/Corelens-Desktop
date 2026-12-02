@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Corelens Desktop",
-  "version": "2.22.13",
+  "version": "2.22.14",
   "identifier": "com.corelens.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -38,7 +38,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc4RTEzMDYyNTBDRTA3QUYKUldTdkI4NVFZakRoZURhSlFSMzZ5S3NoN0hPWW9QSEQrMndpbTZpUXV4R1lFTkgyanA1VDl0NEcK",
       "endpoints": [
-        "https://github.com/husseinm9186/Corelens-Desktop/releases/latest/download/latest.json"
+        "https://updates.ritajit.com/corelens-desktop/latest.json"
       ],
       "windows": {
         "installMode": "passive"

@@ -1224,10 +1224,10 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
         <h3>Privacy</h3>
         <p>
           Diagrams, notes, probe configuration and results stay on this machine. Corelens has no
-          account, no cloud sync and no telemetry. It never contacts a server of its own.{' '}
+          account, no cloud sync and no telemetry.{' '}
           {fromStore
-            ? 'It makes no request that you did not point at your own network: the App Store keeps this copy up to date, and Corelens itself never checks for updates.'
-            : 'The one request it can make that you did not point at your own network is a check for a newer release on GitHub, and only when you press the button under Settings or switch on the automatic check there, which is off until you do.'}
+            ? 'It never contacts a server of its own. It makes no request that you did not point at your own network: the App Store keeps this copy up to date, and Corelens itself never checks for updates.'
+            : 'The one request it can make that you did not point at your own network is a check for a newer release at updates.ritajit.com, Ritaj LLC\u2019s update site, and only when you press the button under Settings or switch on the automatic check there, which is off until you do. An update it installs is downloaded from GitHub.'}
         </p>
         <h3>What a green link actually means</h3>
         <p>

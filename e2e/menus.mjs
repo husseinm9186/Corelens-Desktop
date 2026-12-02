@@ -229,7 +229,7 @@ await expectInside("the About dialog", ".cv-modal");
   const walked = await walkKeyboard(page, ".cv-modal");
   check("Tab and Shift+Tab stay inside About while it is open", stayedInside(walked), JSON.stringify(walked));
   const about = await page.locator(".cv-modal").innerText();
-  check("About in the direct download names its one request, the check for a newer release", /check for a newer release/.test(about) && !/App Store keeps this copy/.test(about), about.slice(-700));
+  check("About in the direct download names its one request, the check for a newer release, and where it goes", /check for a newer release at updates\.ritajit\.com/.test(about) && !/App Store keeps this copy/.test(about) && !/release on GitHub/.test(about), about.slice(-700));
 }
 // A link in the application opens in the system's browser, through the
 // one command there is for that. As a plain link it asked for a new window,

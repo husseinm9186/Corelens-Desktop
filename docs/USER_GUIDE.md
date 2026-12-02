@@ -1941,14 +1941,16 @@ Settings at **Updates**, where it is installed.
 Corelens never looks for a new version on its own. When you want to know,
 press **Settings** on the start screen, then **Check for updates** under
 **Updates**. That
-sends one request to this project's GitHub Releases page for the newest
-release's manifest — it carries this computer's address and the updater's
+sends one request to `updates.ritajit.com`, Ritaj LLC's update site, for
+the newest release's manifest — it carries this computer's address and the updater's
 name, and nothing about you, your projects or your network — and the line
 beside the button then says one of three things: you have the latest
-version, a newer one is available, or why GitHub could not be reached.
+version, a newer one is available, or why the update site could not be
+reached.
 
 A newer version shows its date and, under **What changed**, its release
-notes. **Install and restart** downloads it, checks its signature against
+notes. **Install and restart** downloads it from the Releases page of
+`Ritaj-LLC/corelens-desktop-installers` on GitHub, checks its signature against
 the key built into Corelens, runs the installer and starts the new version.
 Windows asks for an administrator's approval, as it did when you first
 installed; a download whose signature does not match is refused and says so.

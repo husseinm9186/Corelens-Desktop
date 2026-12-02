@@ -50,11 +50,12 @@ Analytics") or a line of the app's own text promising there is none.
   server for a new version on its own. Settings, on the rail, has a **Check for
   updates** button, and a tick to check automatically when the app starts
   that is **off until you turn it on**. Either sends one request for the
-  newest release's manifest on this repository's GitHub Releases page — it
-  carries this computer's address and the updater's User-Agent, and nothing
+  newest release's manifest to `updates.ritajit.com`, Ritaj LLC's update
+  site — it carries this computer's address and the updater's User-Agent, and nothing
   about you, your projects or your network — and an update is installed
-  only when you press **Install**, and only if its signature verifies
-  against the key compiled into the build. With the tick off, you install a
+  only when you press **Install**, downloaded from the Releases page of
+  `Ritaj-LLC/corelens-desktop-installers` on GitHub, and only if its
+  signature verifies against the key compiled into the build. With the tick off, you install a
   build and that is the build you have until you replace it.
 - No account, no licence check, no activation, no sign-in.
 - No cloud sync, no vendor backend. There is no Corelens server. It does not
@@ -131,7 +132,7 @@ more useful than a blanket "nothing leaves the machine", which would be false:
 | SNMP write (one row in Cisco's configuration-copy table) | Only when a backup's **Ask Cisco devices to send their configuration over SNMP** tick is on, with a read-write credential you chose | Only the devices you selected; the device then sends the file to the SFTP server you named in Settings |
 | SFTP (read one file) | Same tick, after the device reports the copy done | Only that SFTP server |
 | Telnet | Only when you explicitly choose it for a run | Only the devices you listed |
-| HTTPS to GitHub (one GET of `latest.json`, then the installer if you press **Install**) | Only when you press **Check for updates** under Settings, or at start if you have switched on the automatic check there, which is off by default | `github.com`, this repository's Releases page, nothing else |
+| HTTPS for updates (one GET of `latest.json`, then the installer if you press **Install**) | Only when you press **Check for updates** under Settings, or at start if you have switched on the automatic check there, which is off by default | `updates.ritajit.com` for the manifest; `github.com`, the Releases page of `Ritaj-LLC/corelens-desktop-installers`, for the installer; nothing else |
 | Opening a link | Only when you click a hyperlink you added | Your OS browser, `http(s)` only — the Rust command rejects `file://`, `javascript:` and anything else, with tests covering it |
 
 **On Telnet:** every credential and every byte of output crosses the network in
@@ -661,9 +662,12 @@ engine and the app backend but not `corelens-discover`; `cargo test
 
 CI runs the suites on Ubuntu and Windows, then bundles the Windows and macOS
 installers, signs and scans the Windows one, and installs it on a clean
-Windows runner to check it starts. A push to `main` whose version has no
-GitHub Release yet then gets one, with the installers, their updater
-signatures and the `latest.json` the app's update check reads. The Linux bundle and the job that boots
+Windows runner to check it starts. A push to `main` whose version is not
+published yet then publishes it: the installers and their updater
+signatures as a release of `Ritaj-LLC/corelens-desktop-installers`, the
+`latest.json` the app's update check reads on `updates.ritajit.com`, and
+the same files as a release of this repository, where copies installed
+before the update site existed still look. The Linux bundle and the job that boots
 the AppImage in a container with no WebKit installed are in the workflow,
 switched off.
 

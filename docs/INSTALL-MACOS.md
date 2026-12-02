@@ -1,7 +1,7 @@
 # Installing Corelens Desktop on a Mac
 
 The macOS build is a universal app (Apple Silicon and Intel) in a `.dmg`,
-on the repository's **Releases** page. It needs **macOS 11 (Big Sur) or
+on the **Releases** page of `Ritaj-LLC/corelens-desktop-installers`. It needs **macOS 11 (Big Sur) or
 later**, with Safari 16.4 or later, which is what draws its window: on
 macOS 11 and 12, keep Safari up to date in Software Update. An older Mac is
 told by macOS that the app cannot be opened there.

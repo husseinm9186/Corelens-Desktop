@@ -167,3 +167,49 @@ describe('checksums', () => {
     expect(printed.filter((p) => p.endsWith('SHA256SUMS.txt'))).toHaveLength(1);
   });
 });
+
+/** The release job in build.yml, from its key to the next job's. */
+function releaseJob() {
+  const build = readFileSync(fileURLToPath(new URL('../.github/workflows/build.yml', import.meta.url)), 'utf8');
+  const start = build.indexOf('\n  release:\n');
+  expect(start).toBeGreaterThan(0);
+  const rest = build.slice(start + 1);
+  const next = rest.slice(1).search(/\n {2}[a-z][\w-]*:\n/);
+  return next < 0 ? rest : rest.slice(0, next + 1);
+}
+
+describe('where a release is published', () => {
+  const job = releaseJob();
+  const at = (text) => {
+    const i = job.indexOf(text);
+    expect(i, `the release job has ${text}`).toBeGreaterThan(0);
+    return i;
+  };
+
+  it('puts the installers on the company\'s public installers repository, and the manifest points there', () => {
+    at('Ritaj-LLC/corelens-desktop-installers');
+    expect(job).toMatch(/--repo "?Ritaj-LLC\/corelens-desktop-installers"?/);
+    const json = manifest({ version: '2.9.0', repo: 'Ritaj-LLC/corelens-desktop-installers', picked: pickArtifacts(NAMES), signatures: { windows: 'a', mac: 'b' }, notes: '', date: '' });
+    expect(json.platforms['windows-x86_64'].url).toBe('https://github.com/Ritaj-LLC/corelens-desktop-installers/releases/download/v2.9.0/Corelens-Desktop_2.9.0_x64-setup.exe');
+  });
+
+  it('writes latest.json to the update site, where the app asks', () => {
+    at('Ritaj-LLC/updates');
+    at('corelens-desktop/latest.json');
+    // Never the AI version's folder.
+    expect(job).not.toMatch(/corelens-desktop-ai\//);
+  });
+
+  it('refuses to publish anything without the token that can write there', () => {
+    at('RELEASE_PUBLISH_TOKEN');
+    expect(job).toMatch(/RELEASE_PUBLISH_TOKEN is not set[^\n]*\n[^\n]*exit 1/);
+  });
+
+  it('publishes the installers first, then the manifest, then the release older copies read', () => {
+    const installers = at('gh release create "v${{ steps.ver.outputs.version }}" \\\n            --repo Ritaj-LLC/corelens-desktop-installers');
+    const site = at('git -C site push');
+    const bridge = at('--repo "$GITHUB_REPOSITORY" \\\n            --target');
+    expect(installers).toBeLessThan(site);
+    expect(site).toBeLessThan(bridge);
+  });
+});
